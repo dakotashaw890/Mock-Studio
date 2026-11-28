@@ -272,11 +272,11 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
         <h2><span class="n">1</span>Shirt color</h2>
         <div class="swrow" id="shirt-sw"></div>
         <div class="row small" style="gap:8px;align-items:center;margin-top:6px"><span id="shirt-name" class="muted"></span><label class="row small" style="gap:4px;margin-left:auto">Custom <input type="color" id="shirt-custom" value="#3355aa" style="width:34px;height:24px;padding:0;border:0"></label></div>
-        <div class="row small" style="gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><button class="small" id="shirt-make" title="Pick which colors ComfyUI on your PC repaints this model's shirt in (this photo and its pair). Real photos look better than the recolor preview.">Make AI colors for this model</button><button class="small" id="shirt-stop" style="display:none">Cancel</button><span id="shirt-gen" class="muted"></span></div>
+        <div class="row small" style="gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><button class="small" id="shirt-make" title="Pick which colors ComfyUI on your PC repaints this model's shirt in (this photo and its pair). Real photos look better than the recolor preview.">Make AI colors for this model</button><button class="small" id="shirt-make-all" title="Queue AI colors for every photo that isn't hidden. Skips colors already made.">AI colors for all photos</button><button class="small" id="shirt-stop" style="display:none">Cancel</button><span id="shirt-gen" class="muted"></span></div>
         <div id="shirt-pick" style="display:none;margin-top:8px;padding:10px;border:1px solid var(--line,#333);border-radius:10px">
-          <div class="small" style="margin-bottom:6px">Which colors should ComfyUI make for this model and its pair? <span class="muted">About 30 seconds per color per photo.</span></div>
+          <div class="small" style="margin-bottom:6px"><span id="shirt-pick-q">Which colors should ComfyUI make for this model and its pair?</span> <span class="muted" id="shirt-pick-est">About 30 seconds per color per photo.</span></div>
           <div id="shirt-pick-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 10px"></div>
-          <div class="row small" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="small" id="shirt-pick-core">Core colors</button><button class="small" id="shirt-pick-none">None</button><span style="flex:1"></span><button class="small" id="shirt-pick-close">Close</button><button class="small primary" id="shirt-pick-go">Make colors</button></div>
+          <div class="row small" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="small" id="shirt-pick-all">All colors</button><button class="small" id="shirt-pick-core">Core colors</button><button class="small" id="shirt-pick-none">None</button><span style="flex:1"></span><button class="small" id="shirt-pick-close">Close</button><button class="small primary" id="shirt-pick-go">Make colors</button></div>
         </div>
         <p class="small muted" style="margin:8px 0 0">Swatches only preview. <span style="color:#22c55e">●</span> green dot = real AI photo in that color. No dot = quick tint in your browser. ▲ = on your Printify listing.</p>
       </div>
@@ -1397,8 +1397,9 @@ async function reload(){
   // hidden built-ins leave the studio but stay available as poses for generating new models
   // the old built-in side views (left/right sleeve shots) start hidden; restoring one adds it to 'unhid'
   const unhid=LS.get('unhid',[]),isHid=t=>hidden.includes(t.id)||((t.view||'front')!=='front'&&!unhid.includes(t.id));
-  poseTemplates=bAll;hiddenTpls=bAll.filter(isHid);const b=bAll.filter(t=>!isHid(t));
-  templates=[...b,...own.sort((x,y)=>x.createdAt-y.createdAt)];
+  const ownS=own.sort((x,y)=>x.createdAt-y.createdAt),hidU=t=>hidden.includes(t.id);
+  poseTemplates=bAll;hiddenTpls=[...bAll.filter(isHid),...ownS.filter(hidU)];const b=bAll.filter(t=>!isHid(t));
+  templates=[...b,...ownS.filter(t=>!hidU(t))];
   for(const k of imgCache.keys())if(!templates.some(t=>t.id===k)){imgCache.delete(k);packCache.delete(k);}
   if(!curT())curId=shown()[0]?.id||templates[0]?.id||null;
   renderAll();
@@ -1450,6 +1451,7 @@ async function deleteTemplate(t){
   else memMine=memMine.filter(x=>x.id!==t.id);
   localImgs.delete(t.id); if(curId===t.id)curId=null; await reload();
 }
+async function hideTemplate(t){const h=LS.get('hidden',[]);if(!h.includes(t.id))h.push(t.id);LS.set('hidden',h);LS.set('unhid',LS.get('unhid',[]).filter(x=>x!==t.id));if(curId===t.id)curId=null;await reload();}
 async function restoreHidden(){LS.set('unhid',[...new Set([...LS.get('unhid',[]),...hiddenTpls.map(t=>t.id)])]);LS.set('hidden',[]);await reload();toast('All hidden photos restored.');}
 async function restoreOne(t){LS.set('hidden',LS.get('hidden',[]).filter(x=>x!==t.id));if((t.view||'front')!=='front')LS.set('unhid',[...new Set([...LS.get('unhid',[]),t.id])]);await reload();toast('Restored “'+t.name+'”.');}
 
@@ -1588,9 +1590,10 @@ function renderList(){
     const badge=document.createElement('span');badge.className='badge';badge.textContent=(t.kind==='hoodie'?'Hoodie · ':'')+(t.builtin?'Built-in':'Yours');
     const row=document.createElement('div');row.className='row';
     const e=document.createElement('button');e.textContent='View';e.onclick=()=>viewOpen(t.id);im.style.cursor='zoom-in';im.onclick=()=>viewOpen(t.id);
-    const x=document.createElement('button');x.textContent=t.builtin?'Hide':'Delete';x.className='danger';
-    x.onclick=()=>removeTpl(t);
-    row.append(e,x);
+    const hb=document.createElement('button');hb.textContent='Hide';hb.title='Take it out of the studio and AI color batches. Bring it back from the Hidden filter.';
+    hb.onclick=()=>hideTemplate(t).then(()=>toast('Hidden. Restore it from the Hidden filter.')).catch(()=>toast('Couldn\'t hide it.'));
+    row.append(e,hb);
+    if(!t.builtin){const x=document.createElement('button');x.textContent='Delete';x.className='danger';x.onclick=()=>removeTpl(t);row.append(x);}
     if(t.builtin&&t.custom){const r=document.createElement('button');r.textContent='Reset area';r.onclick=()=>resetQuad(t).then(()=>toast('Print area reset.'));row.append(r);}b.append(inp,badge,row);d.append(im,b);box.append(d);
   }
 }
@@ -2942,7 +2945,10 @@ function colUI(){const el=$('#shirt-gen');if(!el)return;setTimeout(()=>{const m=
     :CQ.paused?'ComfyUI isn\'t reachable from this computer, so colors show the quick preview.'
     :(CQ.done||CQ.fail)?`${CQ.done} AI color photo${CQ.done===1?'':'s'} made`+(CQ.fail?`, ${CQ.fail} ${CQ.fail===1?'was':'were'} skipped (${CQ.err})`:'')+'.':'';}
 /* the button opens a picker: you choose the colors; nothing is sent until "Make colors" */
-function pickList(){const t=curT(),box=$('#shirt-pick-list');box.textContent='';if(!t)return;const mates=setMates(t).filter(x=>x&&!x.scene),core=new Set(coreColors().map(c=>c.hex));
+function pickTargets(){return $('#shirt-pick').dataset.mode==='all'?templates.filter(x=>x&&!x.scene):(curT()?setMates(curT()).filter(x=>x&&!x.scene):[]);}
+function pickList(){const t=curT(),box=$('#shirt-pick-list');box.textContent='';const all=$('#shirt-pick').dataset.mode==='all';if(!t&&!all)return;
+  $('#shirt-pick-q').textContent=all?`Which colors should ComfyUI make for all ${pickTargets().length} photos that aren't hidden?`:'Which colors should ComfyUI make for this model and its pair?';
+  const mates=pickTargets(),core=new Set(coreColors().map(c=>c.hex));
   const skip=c=>!c[1]||NO_GEN.includes(colName(c[0]));
   for(const c of allColors()){if(skip(c))continue;const made=mates.length&&mates.every(m=>hasColor(m.id,c[1])),queued=mates.some(m=>CQ.cur===colKey(m.id,c[1])||CQ.list.some(j=>j.k===colKey(m.id,c[1])));
     const l=document.createElement('label');l.className='row small';l.style.gap='6px';
@@ -2951,14 +2957,20 @@ function pickList(){const t=curT(),box=$('#shirt-pick-list');box.textContent='';
     const tx=document.createElement('span');tx.textContent=c[0]+(made?' (made)':queued?' (in line)':'');if(made)tx.className='muted';
     l.append(cb,dot,tx);box.appendChild(l);}
   pickCount();}
-function pickCount(){const n=[...document.querySelectorAll('#shirt-pick-list input:checked:not(:disabled)')].length;const b=$('#shirt-pick-go');b.textContent=n?`Make ${n} color${n===1?'':'s'}`:'Make colors';b.disabled=!n;}
+function pickJobs(){const hx=[...document.querySelectorAll('#shirt-pick-list input:checked:not(:disabled)')].map(cb=>cb.dataset.hex);let j=0;for(const m of pickTargets())for(const h of hx)if(!hasColor(m.id,h)&&CQ.cur!==colKey(m.id,h)&&!CQ.list.some(q=>q.k===colKey(m.id,h)))j++;return j;}
+function pickCount(){const n=[...document.querySelectorAll('#shirt-pick-list input:checked:not(:disabled)')].length;const b=$('#shirt-pick-go');b.textContent=n?`Make ${n} color${n===1?'':'s'}`:'Make colors';b.disabled=!n;
+  const j=pickJobs(),min=Math.round(j*.55);$('#shirt-pick-est').textContent=n?`${j} photo${j===1?'':'s'} to make, about ${min<90?Math.max(1,min)+' min':(min/60).toFixed(1)+' hours'}. Keep this tab open until it finishes.`:'About 30 seconds per color per photo.';}
 $('#shirt-pick-list').addEventListener('change',pickCount);
-$('#shirt-make').onclick=()=>{const p=$('#shirt-pick');if(p.style.display!=='none'){p.style.display='none';return;}if(!curT())return;p.dataset.tid=curT().id;pickList();p.style.display='';};
+$('#shirt-make').onclick=()=>{const p=$('#shirt-pick');if(p.style.display!=='none'&&p.dataset.mode!=='all'){p.style.display='none';return;}if(!curT())return;p.dataset.mode='one';p.dataset.tid=curT().id;pickList();p.style.display='';};
+$('#shirt-make-all').onclick=()=>{const p=$('#shirt-pick');if(p.style.display!=='none'&&p.dataset.mode==='all'){p.style.display='none';return;}p.dataset.mode='all';pickList();p.style.display='';};
 $('#shirt-pick-close').onclick=()=>{$('#shirt-pick').style.display='none';};
 $('#shirt-pick-core').onclick=()=>{const core=new Set(coreColors().map(c=>c.hex));document.querySelectorAll('#shirt-pick-list input:not(:disabled)').forEach(cb=>cb.checked=core.has(cb.dataset.hex));pickCount();};
+$('#shirt-pick-all').onclick=()=>{document.querySelectorAll('#shirt-pick-list input:not(:disabled)').forEach(cb=>cb.checked=true);pickCount();};
 $('#shirt-pick-none').onclick=()=>{document.querySelectorAll('#shirt-pick-list input:not(:disabled)').forEach(cb=>cb.checked=false);pickCount();};
-$('#shirt-pick-go').onclick=async()=>{const t=curT();if(!t)return;const cols=[...document.querySelectorAll('#shirt-pick-list input:checked:not(:disabled)')].map(cb=>({hex:cb.dataset.hex,name:cb.dataset.name}));if(!cols.length)return;
+$('#shirt-pick-go').onclick=async()=>{const all=$('#shirt-pick').dataset.mode==='all',t=curT();if(!t&&!all)return;const cols=[...document.querySelectorAll('#shirt-pick-list input:checked:not(:disabled)')].map(cb=>({hex:cb.dataset.hex,name:cb.dataset.name}));if(!cols.length)return;
   if(!(await cfAlive())){toast('Can\'t reach ComfyUI. Open it on your PC and connect it in the Generate tab.',4500);return;}
+  if(all){const j=pickJobs();if(!j){toast('Those colors are already made or in line.');return;}if(j>40&&!confirm(`Queue ${j} AI color photos? That's about ${(j*.55/60).toFixed(1)} hours of GPU time. Keep this tab open; a refresh drops anything still waiting.`))return;
+    colEnqueue(pickTargets(),cols,false);$('#shirt-pick').style.display='none';toast(`Queued ${j} AI color photos for all photos.`);return;}
   colEnqueue(setMates(t),cols,true);$('#shirt-pick').style.display='none';toast('Making '+cols.length+' color'+(cols.length===1?'':'s')+' for this model next.');};
 $('#shirt-stop').onclick=()=>{CQ.cancel=true;CQ.list=[];colUI();};$('#cf-colstop').onclick=()=>$('#shirt-stop').onclick();
 window.__pose=()=>loadPose();window.__sel=()=>JSON.stringify(SEL);window.__box=()=>{const B=curBox();return B;};window.__dots=()=>{const B=curBox();return B?warpDots(B):[];};window.__ms={cfLift,cfPrompt,get PL(){return PL;},bindSlot,ovOf,ovSet,ovAll,isApproved,layersOf,occAuto,set slotX(v){slot=v;},cfText,armSeeds,canvasSampler,designs,get slot(){return slot;},maskImage,colPut,canonHex,addTemplate,sideMaskTest:sideMask,colorUrls,colKey,CQ,setShirt,shirtSrc,coreColors,shirtUI,renameTemplate,deleteTemplate,LS,curT,get templates(){return templates;},setCur(id){curId=id;}};
