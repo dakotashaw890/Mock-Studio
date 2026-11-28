@@ -9,20 +9,20 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
+/* dark editor theme: neutral greys so the photos carry the color; orange is kept for the one main action per area */
 :root{
-  --bg:#f4f2ee; --panel:#ffffff; --ink:#1b1b1d; --muted:#6c6a66; --line:#e2ded7;
-  --accent:#c2410c; --accent-ink:#fff; --soft:#f9f7f3; --ok:#15803d; --warn:#b45309;
-  --radius:14px;
-}
-@media (prefers-color-scheme: dark){
-  :root{ --bg:#141414; --panel:#1e1e1f; --ink:#f1efeb; --muted:#a19e98; --line:#323232; --soft:#252526; --accent:#ea580c; }
+  color-scheme:dark;
+  --bg:#0e0f11; --panel:#17181b; --ink:#ececef; --muted:#9a9ca3; --line:#2b2d33;
+  --accent:#ff7a2f; --accent-ink:#1a0b02; --soft:#1e2024; --ok:#22c55e; --warn:#f59e0b;
+  --btn:#23252b; --btn-hover:#2c2f36; --btn-line:#363942; --field:#111215; --stage:#0a0b0c;
+  --radius:12px;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
 h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;letter-spacing:-.01em}
-header{padding:18px 16px 8px;max-width:var(--appw,1180px);margin:0 auto;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+header{padding:12px 16px 8px;max-width:var(--appw,1180px);margin:0 auto;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .acct{margin-left:auto;position:relative;align-self:center}
-.acct-menu{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.15);min-width:240px;padding:6px;z-index:40;display:none}
+.acct-menu{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--btn-line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.55);min-width:240px;padding:6px;z-index:40;display:none}
 .acct-menu.on{display:block}
 .acct-menu button,.acct-menu .mi{display:flex;width:100%;border:0;background:none;justify-content:flex-start;padding:9px 10px;border-radius:8px;font-weight:500}
 .acct-menu button:hover{background:var(--soft)}
@@ -34,15 +34,19 @@ header{padding:18px 16px 8px;max-width:var(--appw,1180px);margin:0 auto;display:
 .dlist .di img{width:32px;height:32px;object-fit:contain;border-radius:6px;background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 50%/8px 8px}
 .dlist .di .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dlist .di button{padding:5px 9px;font-size:12px}
-header h1{font-size:24px}
+header h1{font-size:20px;letter-spacing:-.02em}
+header h1 .mk{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent);margin-right:8px;vertical-align:1px}
 header p{margin:0;color:var(--muted);font-size:13px}
-nav{max-width:var(--appw,1180px);margin:0 auto;padding:6px 16px 0;display:flex;gap:6px;overflow-x:auto}
-nav button{flex:0 0 auto}
+nav{max-width:var(--appw,1180px);margin:0 auto;padding:0 16px;display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line)}
+nav button,nav button.pill{flex:0 0 auto;border:0;border-radius:0;background:none;color:var(--muted);padding:10px 14px;border-bottom:2px solid transparent;margin-bottom:-1px}
+nav button:hover{background:none;color:var(--ink)}
+nav button.on,nav button.pill.on{background:none;color:var(--ink);border-color:transparent;border-bottom:2px solid var(--accent)}
 main{max-width:var(--appw,1180px);margin:0 auto;padding:12px 16px 60px}
 .tab{display:none}.tab.on{display:block}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
 .card+.card{margin-top:12px}
-.card h2{font-size:17px;margin-bottom:10px}
+.card h2{font-size:15.5px;margin-bottom:10px;font-weight:600}
+.card h2 .n{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;background:var(--btn);border:1px solid var(--btn-line);font:700 11.5px Inter,sans-serif;color:var(--muted);margin-right:8px;vertical-align:2px}
 .muted{color:var(--muted)}.small{font-size:13px}
 .bbar{margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--soft);padding:8px 10px;display:flex;flex-direction:column;gap:6px}
 .bb-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -53,14 +57,30 @@ main{max-width:var(--appw,1180px);margin:0 auto;padding:12px 16px 60px}
 .bb-sub{display:inline-flex;gap:6px}.bb-done{padding:7px 16px}#brush-undo{margin-left:auto;padding:7px 12px}
 .bb-foot{font-size:12.5px;gap:6px}.bb-gap{flex:1}.bb-chk{display:inline-flex;align-items:center;gap:4px;margin-right:6px}
 button.link{border:0;background:none;padding:2px 4px;font-size:12.5px;font-weight:600;color:var(--accent)}button.link:hover{text-decoration:underline}button.link.danger{color:var(--muted)}button.link.danger:hover{color:#ef4444}
-button,.btn{font:600 14px Inter,sans-serif;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:9px 14px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button,.btn{font:600 13.5px Inter,sans-serif;border:1px solid var(--btn-line);background:var(--btn);color:var(--ink);padding:8px 13px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .12s,border-color .12s}
+button:hover:not(:disabled){background:var(--btn-hover);border-color:#454852}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-button.pill{border-radius:999px;padding:7px 14px}
-button.pill.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button:disabled{opacity:.5;cursor:not-allowed}
-button.danger{color:#b91c1c}
-input[type=text],select{font:14px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);width:100%}
-label.file{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--line);border-radius:12px;padding:18px;text-align:center;cursor:pointer;background:var(--soft)}
+button.primary:hover:not(:disabled){background:#ff8d4d;border-color:#ff8d4d}
+button.big{padding:11px 18px;font-size:14.5px}
+button.pill{border-radius:999px;padding:6px 13px}
+button.pill.on{background:color-mix(in srgb,var(--accent) 16%,var(--btn));color:#ffd3bb;border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+button.ok{border-color:color-mix(in srgb,var(--ok) 60%,transparent);color:#86efac;background:color-mix(in srgb,var(--ok) 12%,var(--btn))}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.danger{color:#fca5a5}
+input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input:not([type]),select{font:14px Inter,sans-serif;padding:8px 10px;border:1px solid var(--btn-line);border-radius:8px;background:var(--field);color:var(--ink);width:100%}
+input:focus,select:focus{outline:none;border-color:var(--accent)}
+.row input[type=number],.row input:not([type]){width:auto}
+details.adv{border:1px solid var(--line);border-radius:10px;margin:10px 0;background:var(--soft)}
+details.adv>summary{cursor:pointer;padding:9px 12px;font-size:13px;font-weight:600;color:var(--muted);list-style:none}
+details.adv>summary::before{content:'▸';display:inline-block;margin-right:6px;transition:transform .15s}
+details.adv[open]>summary::before{transform:rotate(90deg)}
+details.adv>.in{padding:2px 12px 12px}
+.sec{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 8px}
+.why{font-size:12.5px;color:var(--muted)}
+label.file{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed var(--btn-line);border-radius:10px;padding:18px;text-align:center;cursor:pointer;background:var(--field)}
+label.file:hover{border-color:var(--accent)}
+#pane-left .row>.row>button{padding:7px 11px;font-size:13px}
 label.file input{display:none}
 label.file strong{font-size:14px}
 .studio{display:grid;gap:12px}
@@ -82,13 +102,15 @@ label.file strong{font-size:14px}
 .studio.panes #pane-left.wide #view{max-height:calc(100vh - var(--studio-top,0px) - 96px)}
 #pane-left.wide #mp-card h2{font-size:15px}#pane-left.wide #mp-card .row{flex-wrap:wrap;gap:6px}#pane-left.wide #mp-card button.pill{padding:5px 10px;font-size:12.5px}
 #pane-left.wide #thumbs{flex-wrap:wrap;overflow-y:auto;overflow-x:hidden;align-content:flex-start;flex:1;min-height:0;padding-right:2px}
-#rtabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;padding:4px 0 8px;margin-bottom:4px;background:var(--bg)}
-#rtabs button{flex:1;justify-content:center}
+#rtabs{position:sticky;top:0;z-index:5;display:flex;gap:2px;padding:3px;margin-bottom:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 12px -6px var(--bg)}
+#rtabs button{flex:1;justify-content:center;border:0;border-radius:7px;background:none;color:var(--muted);padding:7px 8px}
+#rtabs button:hover{background:var(--soft);color:var(--ink)}
+#rtabs button.on{background:var(--btn-hover);color:var(--ink)}
 #zoombar{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:2px;background:rgba(0,0,0,.55);border-radius:8px;padding:3px;z-index:3}
 #zoombar button{background:none;border:0;color:#fff;font:600 14px system-ui;padding:3px 8px;cursor:pointer;border-radius:6px}#zoombar button:hover{background:rgba(255,255,255,.15)}
 #zoom-pct{color:#fff;font:12px system-ui;min-width:42px;text-align:center;cursor:pointer}
 #view{transform-origin:0 0;will-change:transform}#view.panning{cursor:grabbing}
-.stage{position:relative;background:var(--soft);border-radius:12px;overflow:hidden;display:flex;justify-content:center}
+.stage{position:relative;background:var(--stage);border-radius:12px;overflow:hidden;display:flex;justify-content:center}
 #view{display:block;max-width:100%;height:auto;max-height:78vh}
 .stage .hint{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.7);color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;pointer-events:none}
 .stage .busy{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.7);color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;display:none}
@@ -98,7 +120,7 @@ label.file strong{font-size:14px}
 .gtile.on{border-color:var(--accent)}.gtile.off canvas{opacity:.35}
 .gtile canvas{width:100%;display:block;aspect-ratio:4/5;object-fit:cover}
 .gtile label{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.65);color:#fff;border-radius:7px;padding:3px 6px;font-size:12px;display:flex;gap:4px;align-items:center}
-.swrow{display:flex;flex-wrap:wrap;gap:6px}.sw{width:26px;height:26px;border-radius:50%;padding:0;border:2px solid var(--line,#ccc);cursor:pointer}.sw.on{outline:2px solid var(--accent,#2563eb);outline-offset:2px}.sw{position:relative}.sw.real::after{content:'';position:absolute;right:-3px;bottom:-3px;width:9px;height:9px;border-radius:50%;background:#16a34a;border:2px solid #fff}.sw.sells::before{content:'▲';position:absolute;left:50%;top:-11px;transform:translateX(-50%);font-size:8px;color:var(--accent,#2563eb)}
+.swrow{display:flex;flex-wrap:wrap;gap:6px}.sw{width:26px;height:26px;border-radius:50%;padding:0;border:2px solid var(--line,#ccc);cursor:pointer}.sw.on{outline:2px solid var(--accent,#2563eb);outline-offset:2px}.sw{position:relative}.sw.real::after{content:'';position:absolute;right:-3px;bottom:-3px;width:9px;height:9px;border-radius:50%;background:#22c55e;border:2px solid var(--panel)}.sw.sells::before{content:'▲';position:absolute;left:50%;top:-11px;transform:translateX(-50%);font-size:8px;color:var(--accent,#2563eb)}
 .frow{display:flex;gap:6px;align-items:center}.frow input[type=range]{flex:1}.nb{padding:2px 9px;min-width:30px;font-weight:700}
 .qtile .qb{position:absolute;top:6px;left:6px;border-radius:7px;padding:2px 7px;font-size:11px;font-weight:600;color:#fff}
 .gtile span{display:block;font-size:11px;color:var(--muted);padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -113,7 +135,7 @@ label.file strong{font-size:14px}
 .ctl .lab span{color:var(--muted);font-weight:500}
 input[type=range]{width:100%;accent-color:var(--accent)}
 .design-prev{display:flex;gap:10px;align-items:center}
-.slots{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}.slots button{padding:7px 12px;font-size:13px}.slots button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.slots .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);display:none}.slots .has .dot{display:inline-block}
+.slots{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}.slots button{padding:7px 12px;font-size:13px}.slots button.on{background:color-mix(in srgb,var(--accent) 16%,var(--btn));color:#ffd3bb;border-color:color-mix(in srgb,var(--accent) 55%,transparent)}.slots .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);display:none}.slots .has .dot{display:inline-block}
 .design-prev canvas{width:64px;height:64px;border-radius:8px;background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 50%/12px 12px;object-fit:contain}
 .note{font-size:13px;padding:9px 11px;border-radius:10px;background:var(--soft);border:1px solid var(--line);margin-top:8px}
 .note.warn{border-color:#f59e0b55;background:#f59e0b14}
@@ -125,11 +147,12 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .badge{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--line);display:inline-block}
 .prompt{white-space:pre-wrap;font-size:13.5px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
 .grid2{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.grid2>label.small{display:flex;flex-direction:column;gap:4px;font-weight:600}.grid2>label.small .muted{font-weight:400}
 @media(max-width:520px){.grid2{grid-template-columns:1fr}}
 ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:20}
 #toast.on{opacity:1}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
 .modal.on{display:flex}
 .modal .card{max-width:380px;width:100%}
 .empty{text-align:center;padding:30px 16px}
@@ -139,15 +162,13 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
 </head>
 <body>
 <header>
-  <h1>Mockup Studio</h1>
+  <h1><span class="mk"></span>Mockup Studio</h1>
   <p>Your exact design on model photos. No AI redrawing your artwork.</p>
   <div class="acct">
     <button id="acct-btn" class="pill">Log in</button>
     <div class="acct-menu" id="acct-menu">
       <div class="who" id="acct-who"></div>
       <div class="who small" id="sync-st" style="font-weight:400"></div>
-      <button id="mi-printify">Printify connection</button>
-      <button id="mi-photos">Model photos</button>
       <button id="mi-lib">Design library</button>
       <div class="sep"></div>
       <div class="who">Settings</div>
@@ -203,20 +224,25 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           </div>
         </div>
         <div class="row" style="margin-top:10px;justify-content:space-between">
-          <div class="row">
-            <button id="btn-edit">Adjust print area</button>
-            <button id="btn-warp" title="Show dots on the logo you can drag to bend parts of it (this photo only)">Warp</button>
+          <div class="row" style="gap:6px">
+            <button id="btn-edit" title="Drag the corners of the box where the design prints on this photo">Adjust print area</button>
+            <button id="btn-warp" title="Show dots on the design you can drag to bend parts of it (this photo only)">Warp design</button>
             <button id="btn-warp-reset" style="display:none">Reset warp</button>
             <button id="btn-brush" title="Paint where the print should be hidden (an arm, hair or a hand in front of the shirt) or forced to show. This photo only.">Hide/show brush</button>
-            <button id="btn-save-area" class="primary" style="display:none">Save area</button>
-            <button id="btn-apply-sim" style="display:none">Save &amp; apply to similar</button>
-            <button id="btn-autofit" style="display:none" title="Find the sleeve in the photo and fit the print area to it">Auto-fit</button>
-            <button id="btn-cancel-area" style="display:none">Cancel</button>
+            <button id="btn-approve">Lock print areas</button>
           </div>
           <label id="turn-row" class="row" style="display:none;gap:8px;align-items:center" title="Turn the logo around the arm to match how the body is facing">Arm turn
             <input type="range" id="turn-in" min="-60" max="60" step="5" value="0" style="width:140px"><span id="turn-v" class="status">0°</span></label>
           <span class="status" id="tname"></span>
         </div>
+        <div class="row" id="edit-actions" style="display:none;margin-top:8px;gap:6px;padding:8px;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:10px;background:color-mix(in srgb,var(--accent) 7%,transparent)">
+          <button id="btn-save-area" class="primary" style="display:none">Save area</button>
+          <button id="btn-apply-sim" style="display:none" title="Saves this area and copies it to the other photos in the same group (same sex, facing the same way)">Save &amp; apply to similar</button>
+          <button id="btn-autofit" style="display:none" title="Find the sleeve in the photo and fit the print area to it">Auto-fit</button>
+          <span style="flex:1"></span>
+          <button id="btn-cancel-area" style="display:none">Cancel</button>
+        </div>
+        <span id="appr-hint" style="display:none"></span>
       </div>
       <div id="splitT" title="Drag to resize · double-click to reset"></div>
       <div class="card" id="mp-card">
@@ -238,9 +264,9 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
     </div>
     <div class="split" id="split" title="Drag to resize"></div>
     <div id="pane-right">
-      <div id="rtabs"><button class="pill" data-rt="design">Design</button><button class="pill" data-rt="adjust">Adjust</button><button class="pill" data-rt="export">Export</button><button class="pill" data-rt="all">All</button></div>
-      <div class="card">
-        <h2>Shirt color</h2>
+      <div id="rtabs"><button class="pill" data-rt="design">Design</button><button class="pill" data-rt="adjust">Adjust</button><button class="pill" data-rt="export">Export</button><button class="pill" data-rt="all" title="Show every step in one long list">Show all</button></div>
+      <div class="card" data-grp="design">
+        <h2><span class="n">1</span>Shirt color</h2>
         <div class="swrow" id="shirt-sw"></div>
         <div class="row small" style="gap:8px;align-items:center;margin-top:6px"><span id="shirt-name" class="muted"></span><label class="row small" style="gap:4px;margin-left:auto">Custom <input type="color" id="shirt-custom" value="#3355aa" style="width:34px;height:24px;padding:0;border:0"></label></div>
         <div class="row small" style="gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><button class="small" id="shirt-make" title="Pick which colors ComfyUI on your PC repaints this model's shirt in (this photo and its pair). Real photos look better than the recolor preview.">Make AI colors for this model</button><button class="small" id="shirt-stop" style="display:none">Cancel</button><span id="shirt-gen" class="muted"></span></div>
@@ -249,10 +275,10 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           <div id="shirt-pick-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 10px"></div>
           <div class="row small" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="small" id="shirt-pick-core">Core colors</button><button class="small" id="shirt-pick-none">None</button><span style="flex:1"></span><button class="small" id="shirt-pick-close">Close</button><button class="small primary" id="shirt-pick-go">Make colors</button></div>
         </div>
-        <p class="small muted" style="margin:4px 0 0">Clicking a swatch only previews it. Green dot = AI color made in ComfyUI (best). No dot = quick preview tinted in your browser (rough, instant). ▲ = a color on your loaded Printify listing.</p>
+        <p class="small muted" style="margin:8px 0 0">Swatches only preview. <span style="color:#22c55e">●</span> green dot = real AI photo in that color. No dot = quick tint in your browser. ▲ = on your Printify listing.</p>
       </div>
-      <div class="card">
-        <h2>1. Your designs</h2>
+      <div class="card" data-grp="design">
+        <h2><span class="n">2</span>Your designs</h2>
         <div class="slots" id="slots">
           <button data-slot="front" class="on"><span class="dot"></span>Front</button>
           <button data-slot="left"><span class="dot"></span>Left sleeve</button>
@@ -276,8 +302,8 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           <div class="ctl" id="tol-ctl" style="display:none"><div class="lab">Removal strength <span id="v-tol"></span></div><input type="range" id="tol" min="5" max="120" value="30"></div>
         </div>
       </div>
-      <div class="card">
-        <h2>2. Placement <span class="muted small" id="pl-slot" style="font-weight:500">· Front</span></h2>
+      <div class="card" data-grp="adjust">
+        <h2><span class="n">3</span>Placement <span class="muted small" id="pl-slot" style="font-weight:500">· Front</span></h2>
         <div id="sf-row" style="display:none;margin:-4px 0 8px"><label class="row small" style="gap:6px"><input type="checkbox" id="sf-on"> Show the front design on this side photo</label><label class="row small" style="gap:6px;margin-top:4px" title="For side photos turned partway toward the camera: draws the front design like a front photo, angled to the turn, instead of the strict side view"><input type="checkbox" id="tc-on"> Turned toward camera</label></div>
         <div class="row" id="pl-slots" style="gap:6px;margin:-4px 0 10px"><button class="pill" data-ps="front">Front</button><button class="pill" data-ps="left">Left sleeve</button><button class="pill" data-ps="right">Right sleeve</button></div>
         <div class="ctl"><label class="row small" style="font-weight:600"><input type="checkbox" id="ts-on"> True-to-size printing</label></div>
@@ -299,17 +325,16 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
         <div class="ctl fine" id="fshow-ctl" style="display:none"><div class="lab"><span id="fshow-lab">How much shows on this photo</span> <span id="v-fshow"></span></div><div class="frow"><button class="nb" data-n="fshow" data-d="-1" title="Nudge">−</button><input type="range" id="fshow"><button class="nb" data-n="fshow" data-d="1" title="Nudge">+</button></div></div>
         <p class="small muted" style="margin:2px 0 0">Tip: click a slider, then use the arrow keys. − / + nudge by 1 px at 300 DPI.</p>
 
-        <h2 style="margin-top:16px">3. Realism</h2>
+        <h2 style="margin-top:18px"><span class="n">4</span>Realism</h2>
         <div class="ctl"><div class="lab">Wrap around body <span id="v-wrap"></span></div><input type="range" id="wrap" min="0" max="100" value="35"></div>
         <div class="ctl"><div class="lab">Follow folds <span id="v-fold"></span></div><input type="range" id="fold" min="0" max="100" value="45"></div>
         <div class="ctl"><div class="lab">Fabric shading <span id="v-shade"></span></div><input type="range" id="shade" min="0" max="100" value="75"></div>
         <div class="ctl"><div class="lab">Ink opacity <span id="v-op"></span></div><input type="range" id="op" min="40" max="100" value="94"></div>
-        <div class="row small" id="appr-row" style="gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap"><button id="btn-approve" class="small primary">Approve this photo</button><span id="appr-hint" class="muted"></span></div>
-        <div id="ov-bar" class="row small" style="display:none;gap:8px;align-items:center;margin:6px 0;padding:6px 8px;border-radius:8px;background:color-mix(in srgb,var(--accent,#2563eb) 12%,transparent)"><span id="ov-msg">Adjusted on this photo only.</span><label class="row small" style="gap:4px" title="Tick to make the next changes apply to this design only, on top of the photo's setup"><input type="checkbox" id="ov-scope"> Only for this design</label><button id="btn-ov-reset" class="small">Reset this photo</button><button id="btn-ov-all" class="small">Use on all photos</button></div>
-        <button id="btn-reset" class="small">Reset to defaults</button>
+        <div id="ov-bar" class="row small" style="display:none;gap:8px;align-items:center;margin:6px 0;padding:6px 8px;border-radius:8px;background:color-mix(in srgb,var(--accent,#2563eb) 12%,transparent)"><span id="ov-msg">Adjusted on this photo only.</span><label class="row small" style="gap:4px" title="Tick to make the next changes apply to this design only, on top of the photo's setup"><input type="checkbox" id="ov-scope"> Only for this design</label><button id="btn-ov-reset" class="small" title="Throw away the changes made on this photo only">Undo this photo's changes</button><button id="btn-ov-all" class="small" title="Copy this photo's settings to every photo">Copy to all photos</button></div>
+        <button id="btn-reset" class="small" title="Puts the Placement and Realism sliders for this design spot back to their starting values">Reset sliders to defaults</button>
       </div>
-      <div class="card">
-        <h2>4. Export</h2>
+      <div class="card" data-grp="export">
+        <h2><span class="n">5</span>Export</h2>
         <div class="ctl"><div class="lab">Size</div>
           <select id="out-size">
             <option value="orig">Original photo (4:5, up to 2000 px)</option>
@@ -321,25 +346,29 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
         <p class="small muted" style="margin:0 0 10px">Crops keep the print centered in frame.</p>
         <div class="ctl"><div class="lab">Crop</div>
           <div class="row small" style="gap:8px;align-items:center;flex-wrap:wrap"><button class="small" id="crop-btn">Crop this photo</button>
-            <label class="row small" style="gap:4px">Zoom <input type="range" id="crop-z" min="100" max="250" value="100" style="width:110px"> <span id="crop-zv">100%</span></label>
+            <label class="row small" style="gap:4px">This photo <input type="range" id="crop-z" min="100" max="250" value="100" style="width:110px"> <span id="crop-zv">100%</span></label>
             <button class="small" id="crop-reset">Reset</button></div>
-          <label class="row small" style="gap:4px;margin-top:6px" title="Used on every photo you haven't cropped yourself">Zoom for all other photos <input type="range" id="crop-def" min="100" max="160" value="100" style="width:110px"> <span id="crop-defv">100%</span></label>
-          <p class="small muted" style="margin:6px 0 0" id="crop-hint">Crop this photo shows the export frame on the preview: drag it to move, use Zoom to tighten. Saved to the photo.</p></div>
+          <label class="row small" style="gap:4px;margin-top:6px" title="Used on every photo you haven't cropped yourself">Default zoom <input type="range" id="crop-def" min="100" max="160" value="100" style="width:110px"> <span id="crop-defv">100%</span></label>
+          <p class="small muted" style="margin:6px 0 0" id="crop-hint">“Crop this photo” shows the export frame on the preview. Drag it to move, use the slider to tighten. Photos you haven't cropped use the default zoom.</p></div>
         <div class="ctl"><div class="lab">Shirt colors <span class="small muted" id="xc-count"></span></div>
           <div class="row" id="xc-box" style="gap:6px;flex-wrap:wrap"></div>
-          <div class="row small" style="gap:8px;margin-top:6px"><button class="small" id="xc-listing">Listing colors</button><button class="small" id="xc-ai">All with AI photos</button><button class="small" id="xc-cur">Just the current color</button></div>
+          <div class="row small" style="gap:8px;margin-top:6px"><span class="muted">Quick pick:</span><button class="small" id="xc-listing">Listing colors</button><button class="small" id="xc-ai">All with AI photos</button><button class="small" id="xc-cur">Current color only</button></div>
           <p class="small muted" style="margin:6px 0 0">Each photo is exported once per color. ✓ = real AI color photos exist for the selected photos; others use the quick preview coloring.</p></div>
-        <div class="row">
-          <button class="primary" id="btn-dl">Download this one</button>
-          <button id="btn-dl-all">Download selected (.zip)</button>
-          <button id="btn-dl-blank" title="The model photo itself, with no design on it">Download blank photo</button>
+        <div class="sec">Download</div>
+        <div class="row" style="gap:6px">
+          <button class="primary big" id="btn-dl">Download this photo</button>
+          <button class="big" id="btn-dl-all" title="Every photo ticked in Grid preview, in every chosen color, in one zip">Download selected (.zip)</button>
         </div>
-        <div class="note" id="pf-linked" style="display:none"><div class="small"><strong>Linked to Printify:</strong> <span id="pf-linked-name"></span></div><div class="row" style="margin-top:6px"><button class="small primary" id="pf-push">Push placement to Printify</button><button class="small" id="pf-unlink">Unlink</button></div></div>
-        <div class="row" style="margin-top:8px"><button id="btn-set">Etsy listing set (10 images)</button></div>
-        <p class="small muted" style="margin:6px 0 0">Built around the photo open in the editor: hero, close-ups, both sides, more models from your selection, and a 9:16.</p>
+        <div class="row" style="gap:6px;margin-top:6px">
+          <button class="small" id="btn-set">Etsy listing set (10 images)</button>
+          <button class="small" id="btn-dl-blank" title="The model photo itself, with no design on it">Blank photo, no design</button>
+        </div>
+        <p class="small muted" style="margin:6px 0 0">Etsy listing set is built around the open photo: hero, close-ups, both sides, more models from your selection, and a 9:16.</p>
+        <div class="note" id="pf-linked" style="display:none"><div class="small"><strong>Linked to Printify:</strong> <span id="pf-linked-name"></span></div><div class="row" style="margin-top:6px"><button class="small" id="pf-push">Push placement to Printify</button><button class="small" id="pf-unlink">Unlink</button></div></div>
       </div>
-      <div class="card">
-        <h2>5. Brand stamp</h2>
+      <div class="sec" data-grp="export" style="margin:18px 2px 8px">Extras</div>
+      <div class="card" data-grp="export">
+        <h2>Brand stamp</h2>
         <p class="small muted" style="margin:0 0 10px">Adds your logo to a corner of the preview, every export and video. Saved to your account.</p>
         <label class="file"><input type="file" id="wm-file" accept="image/png,image/webp,image/jpeg"><strong id="wm-label">Upload logo</strong><span class="small muted">Transparent PNG works best</span></label>
         <div id="wm-ctl" style="display:none">
@@ -350,18 +379,18 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           <button id="wm-clear" class="small danger">Remove logo</button>
         </div>
       </div>
-      <div class="card">
-        <h2>6. Batch designs</h2>
+      <div class="card" data-grp="export">
+        <h2>Batch designs</h2>
         <p class="small muted" style="margin:0 0 10px">Pick several front designs. Each one goes on every selected photo, in its own folder of one zip. Sleeve designs stay as set above. Each design uses its remembered placement, or the current one.</p>
         <label class="file"><input type="file" id="batch-file" accept="image/png,image/webp,image/jpeg" multiple><strong id="batch-label">Choose front designs</strong><span class="small muted">Select multiple files</span></label>
-        <div class="row" style="margin-top:10px"><button class="primary" id="btn-batch" disabled>Export batch (.zip)</button></div>
+        <div class="row" style="margin-top:10px"><button id="btn-batch" disabled>Export batch (.zip)</button></div>
       </div>
-      <div class="card">
-        <h2>7. Slideshow video</h2>
+      <div class="card" data-grp="export">
+        <h2>Slideshow video</h2>
         <p class="small muted" style="margin:0 0 10px">Turns your selected photos into a 9:16 clip for TikTok or Reels. It records in real time, so keep this tab open.</p>
         <div class="ctl"><div class="lab">Seconds per photo</div><select id="vid-sec"><option value="1">1</option><option value="1.5" selected>1.5</option><option value="2">2</option><option value="3">3</option></select></div>
         <div class="ctl"><label class="row small" style="font-weight:600"><input type="checkbox" id="vid-zoom" checked> Slow zoom</label></div>
-        <button class="primary" id="btn-vid">Make video</button>
+        <button id="btn-vid">Make video</button>
         <div class="note" id="vid-note" style="display:none"></div>
       </div>
     </div>
@@ -373,6 +402,8 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
 <section class="tab" id="tab-templates">
   <div class="card">
     <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">Your model photos</h2><button class="primary" id="tl-upload">+ Upload model photos</button></div>
+    <div class="row" id="mp-filter" style="gap:6px;margin-bottom:10px"><button class="pill on" data-mf="all">All</button><button class="pill" data-mf="men">Men</button><button class="pill" data-mf="women">Women</button><button class="pill" data-mf="hidden">Hidden<span id="mp-hid-n" class="muted"></span></button></div>
+    <p class="small muted" id="mp-hid-note" style="display:none;margin:0 0 10px">Hidden photos stay out of the studio and exports. Nothing here is deleted. Restore any you want back.</p>
     <div id="mp-up" style="display:none;margin:0 0 10px;padding:10px;border:1px solid var(--line,#333);border-radius:10px">
       <div class="small" style="margin-bottom:8px">Upload model photos <span class="muted">(plain blank shirt, chest visible, JPG/PNG/WebP; you can pick several)</span></div>
       <label class="file" style="margin-bottom:8px"><input type="file" id="mp-up-file" accept="image/png,image/jpeg,image/webp" multiple><strong id="mp-up-label">Choose photos</strong></label>
@@ -384,7 +415,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
     </div>
     <div class="tlist" id="tlist"></div>
     <p class="muted small" id="tlist-empty">None yet.</p>
-    <p class="small" style="margin:12px 0 0"><button id="btn-restore">Show hidden built-in models</button></p>
+    <p class="small" style="margin:12px 0 0"><button id="btn-restore" style="display:none">Restore all hidden</button></p>
     <p class="status" id="store-status" style="margin:10px 0 0">Photos you add are saved in this browser and synced to your account when you're logged in.</p>
   </div>
 </section>
@@ -392,18 +423,13 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
 <!-- PRINTIFY -->
 <section class="tab" id="tab-printify">
   <div class="card" id="pf-auth">
-    <h2>Mockup Studio login</h2>
-    <p class="small muted" style="margin:0 0 10px">This is your Mockup Studio account, <strong>not</strong> your Printify login. Use any email and create a password here. You'll link Printify after logging in, with a token.</p>
-    <form id="pf-login" class="grid2" style="align-items:end">
-      <input type="email" id="pf-email" placeholder="Email" autocomplete="email" required style="font:14px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink)">
-      <input type="password" id="pf-pass" placeholder="Password (8+ characters)" autocomplete="current-password" minlength="8" required style="font:14px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink)">
-      <div class="row"><button class="primary" type="submit" id="pf-signin">Log in</button><button type="button" id="pf-signup">Create account</button></div>
-    </form>
-    <p class="status" id="pf-auth-msg" style="margin:8px 0 0"></p>
+    <h2>Printify</h2>
+    <p class="small muted" style="margin:0 0 10px">Log in to your Mockup Studio account first. Then you can link your Printify shop and pull in your listings.</p>
+    <button class="primary" id="pf-auth-open">Log in or create account</button>
   </div>
   <div id="pf-app" style="display:none">
     <div class="card">
-      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Printify</h2><div class="row small"><span class="muted" id="pf-who"></span><button id="pf-signout" class="small">Log out</button></div></div>
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Printify</h2><div class="row small"><span class="muted" id="pf-who"></span></div></div>
       <div id="pf-connect" style="display:none;margin-top:10px">
         <p class="small" style="margin:0 0 8px"><strong>Connect your Printify account</strong></p>
         <ol class="small" style="margin:0 0 10px;padding-left:18px">
@@ -432,39 +458,68 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
 <!-- BLANKS -->
 <section class="tab" id="tab-blanks">
   <div class="card" id="cf-card">
-    <h2>Generate models with ComfyUI on this computer</h2>
-    <p class="small muted" style="margin:0 0 8px">Pick poses and the studio sends a prompt to ComfyUI on your PC. Each pair comes out turned both ways with print areas already set. Nothing leaves your computer.</p>
-    <div class="row small" style="gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><label class="row small" style="gap:4px">Shirt color <select id="g-color">
+    <div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px">
+      <div><h2 style="margin:0 0 4px">Make blank models</h2>
+      <p class="small muted" style="margin:0">ComfyUI on your PC makes each new model as a pair of photos, turned both ways, with print areas already set. Nothing leaves your computer.</p></div>
+      <div class="row small" style="gap:8px;align-items:center;flex:none"><span id="cf-st" class="status">Not connected</span><button class="small" id="cf-check">Connect</button></div>
+    </div>
+
+    <div class="sec">1 · Who to make</div>
+    <div class="row small" style="gap:6px;margin-bottom:8px"><button class="small" data-pf="all">Everyone</button><button class="small" data-pf="men">Men</button><button class="small" data-pf="women">Women</button><button class="small" id="cf-none">Clear</button><span class="muted" id="cf-n" style="margin-left:auto"></span></div>
+    <div class="grid" id="cf-poses" style="grid-template-columns:repeat(auto-fill,minmax(96px,120px));max-height:300px;overflow:auto"></div>
+    <p class="small muted" style="margin:6px 0 0">Each pick is a starting stance. The model, face and scene are new every time.</p>
+
+    <div class="sec">2 · Look</div>
+    <div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">
+      <label class="small">Shirt color<select id="g-color">
         <option>black</option><option>white</option><option>heather gray</option><option>navy</option><option>military green</option><option>sand</option><option>maroon</option><option>charcoal</option>
-      </select></label><label class="row small" style="gap:4px">Setting <select id="g-setting">
+      </select></label>
+      <label class="small">Background<select id="cf-bg"><option value="random" selected>Random rugged scene per set</option><option value="any">Random rugged, including studio</option><option value="same">Use this setting</option></select></label>
+      <label class="small" id="g-setting-l" title="Used when Background is set to “Use this setting”">Setting<select id="g-setting">
         <option value="studio">Plain studio backdrop</option><option value="garage">Workshop / garage</option><option value="outdoor">Wooded trail</option><option value="street">City sidewalk</option><option value="porch">Front porch</option>
         <option value="coffee">Coffee shop</option><option value="beach">Beach boardwalk</option><option value="downtown">Downtown, evening</option><option value="park">City park</option><option value="loft">Industrial loft</option><option value="rooftop">Rooftop terrace</option><option value="gym">Gym</option><option value="range">Outdoor gun range</option><option value="indoorrange">Indoor gun range</option><option value="musclegarage">Muscle-car garage</option><option value="moto">Motorcycle shop</option><option value="boxing">Boxing gym</option><option value="lake">Lake dock</option><option value="fishing">Fishing boat</option><option value="truck">Pickup on a backroad</option><option value="cabin">Log cabin</option><option value="mountain">Mountain overlook</option><option value="desert">Desert off-road</option><option value="bonfire">Backyard bonfire</option><option value="bbq">Backyard BBQ</option><option value="hunting">Autumn forest edge</option><option value="ranch">Ranch</option><option value="campus">College campus</option>
-      </select></label></div>
-    <div class="row small" style="gap:8px;align-items:center;margin-bottom:8px"><span id="cf-st" class="status">Not connected</span><button class="small" id="cf-check">Connect</button>
-      <label class="row small" style="gap:4px;margin-left:auto">Address <input id="cf-url" autocomplete="off" value="http://127.0.0.1:8188" style="width:260px" title="On the computer running ComfyUI: http://127.0.0.1:8188. From another computer: your Tailscale address, e.g. https://your-pc.tailnet-name.ts.net"></label></div>
-      <div class="row small" id="cf-quality" style="gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0;padding:8px 10px;border:1px solid #333;border-radius:8px"><b>Photo quality</b>
+      </select></label>
+      <label class="small" title="How close the camera is. Closer makes the model (and the shirt) bigger in the photo so small graphics read better.">Framing<select id="cf-zoom"><option value="1">Standard (knees up)</option><option value="1.18" selected>Mid-thigh up</option><option value="1.35">Closer (hips up)</option><option value="1.55">Close (waist up)</option></select></label>
+      <label class="small">Arms<select id="cf-arms"><option value="">As photographed</option><option value="hips">Hands on hips</option><option value="hip">One hand on hip</option><option value="pocket">Hands in pockets</option><option value="mix" selected>Mix it up</option></select></label>
+    </div>
+
+    <div class="sec">3 · Make them</div>
+    <div class="row small" style="gap:10px;align-items:center;flex-wrap:wrap">
+      <label class="row small" style="gap:6px" title="How many new models to make from each pick. Each one is a pair of photos.">Models per pick <select id="cf-per" style="width:auto"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+      <label class="row small" style="gap:6px" title="After the photos are made, ComfyUI repaints the shirt in your core colors (your Printify listing's colors if you've loaded one). About 30 seconds per color per photo, in the background."><input type="checkbox" id="cf-colors"> Also make AI shirt colors (about 30 s per color per photo)</label>
+      <div class="row small" style="gap:8px;display:none"><span id="cf-colq" class="muted"></span><button class="small" id="cf-colstop">Stop colors</button></div>
+    </div>
+    <div class="row" style="gap:10px;align-items:center;margin-top:10px">
+      <button class="primary big" id="cf-go" disabled>Generate</button><button class="small" id="cf-stop" style="display:none">Stop</button>
+      <span class="why" id="cf-why"></span>
+    </div>
+    <div class="small muted" id="cf-log" style="margin-top:8px"></div>
+    <div class="grid" id="cf-out" style="margin-top:8px"></div>
+
+    <details class="adv" id="cf-adv"><summary>Advanced: ComfyUI address, realism and sharpening</summary><div class="in">
+      <div class="row small" style="gap:6px;margin-bottom:10px"><label class="row small" style="gap:6px">ComfyUI address <input id="cf-url" autocomplete="off" value="http://127.0.0.1:8188" style="width:260px" title="On the computer running ComfyUI: http://127.0.0.1:8188. From another computer: your Tailscale address, e.g. https://your-pc.tailnet-name.ts.net"></label></div>
+      <div class="row small" id="cf-quality" style="gap:10px;flex-wrap:wrap;align-items:center">
       <label class="row small" style="gap:4px" title="Skin-realism LoRA: the exact file name in ComfyUI\'s models/loras folder. Leave empty to generate without it.">Realism LoRA <select id="cf-lora" style="max-width:240px"><option value="">None</option></select></label>
       <label class="row small" style="gap:4px">Strength <input id="cf-lora-str" type="number" min="0" max="1.5" step="0.05" value="0.6" style="width:60px"></label>
       <label class="row small" style="gap:4px" title="Trigger word, if the LoRA's page lists one">Trigger <input id="cf-lora-trig" style="width:100px"></label>
       <label class="row small" style="gap:4px" title="Upscale model file name in ComfyUI\'s models/upscale_models folder. Each finished photo is saved at about 2048 x 2560. Leave empty to skip.">Upscaler <select id="cf-up" style="max-width:220px"><option value="">None</option></select></label>
       <button class="small" id="cf-sharpen" title="Runs the upscaler on your existing generated photos that are under 2000 px tall and saves the sharper version in place. Print areas stay where they are.">Sharpen my existing photos</button><span class="muted small" id="cf-sharpen-st"></span>
       </div>
-    <div class="row small" style="gap:6px;margin-bottom:6px"><button class="small" data-pf="all">All poses</button><button class="small" data-pf="men">Men</button><button class="small" data-pf="women">Women</button><button class="small" id="cf-none">Clear</button><span class="muted" id="cf-n" style="margin-left:auto"></span></div>
-    <div class="grid" id="cf-poses" style="grid-template-columns:repeat(auto-fill,minmax(84px,1fr));max-height:300px;overflow:auto"></div>
-    <div class="row small" style="gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
-      <label class="row small" style="gap:4px">Background <select id="cf-bg"><option value="random" selected>Random rugged scene per set</option><option value="any">Random rugged, including studio</option><option value="same">Use the Setting above</option></select></label>
-      <label class="row small" style="gap:4px" title="How close the camera is. Closer makes the model (and the shirt) bigger in the photo so small graphics read better.">Framing <select id="cf-zoom"><option value="1">Standard (knees up)</option><option value="1.18" selected>Mid-thigh up</option><option value="1.35">Closer (hips up)</option><option value="1.55">Close (waist up)</option></select></label>
-      <label class="row small" style="gap:4px">Arms <select id="cf-arms"><option value="">As photographed</option><option value="hips">Hands on hips</option><option value="hip">One hand on hip</option><option value="pocket">Hands in pockets</option><option value="mix" selected>Mix it up</option></select></label>
-      <label class="row small" style="gap:4px" title="After the photos are made, ComfyUI repaints the shirt in your core colors (your Printify listing's colors if you've loaded one). About 30 seconds per color per photo, in the background."><input type="checkbox" id="cf-colors"> Also make AI shirt colors in ComfyUI (about 30 s per color per photo)</label>
-      <div class="row small" style="gap:8px;display:none"><span id="cf-colq" class="muted"></span><button class="small" id="cf-colstop">Stop colors</button></div>
-      <label class="row small" style="gap:4px">Photos per pose <select id="cf-per"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
-      <button class="primary" id="cf-go" disabled>Generate</button><button class="small" id="cf-stop" style="display:none">Stop</button></div>
-    <div class="small muted" id="cf-log" style="margin-top:8px"></div>
-    <div class="grid" id="cf-out" style="margin-top:8px"></div>
+    </div></details>
   </div>
 </section>
 </main>
 
+<div class="modal" id="auth"><div class="card" style="max-width:420px">
+  <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="margin:0">Log in to Mockup Studio</h2><button class="small" id="auth-close">Close</button></div>
+  <p class="small muted" style="margin:0 0 12px">This is your Mockup Studio account, <strong>not</strong> your Printify login. Use any email and pick a password. Your photos and settings sync to it.</p>
+  <form id="pf-login" style="display:grid;gap:10px">
+      <input type="email" id="pf-email" placeholder="Email" autocomplete="email" required>
+      <input type="password" id="pf-pass" placeholder="Password (8+ characters)" autocomplete="current-password" minlength="8" required>
+      <div class="row"><button class="primary" type="submit" id="pf-signin">Log in</button><button type="button" id="pf-signup">Create account</button></div>
+    </form>
+    <p class="status" id="pf-auth-msg" style="margin:8px 0 0"></p>
+</div></div>
 <div class="modal" id="lib"><div class="card" style="max-width:760px;max-height:86vh;overflow:auto">
   <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Design library</h2><button id="lib-close" class="small">Close</button></div>
   <p class="small muted" id="lib-note" style="margin:6px 0 10px">Every design you upload or load from Printify is saved to your account. Click a slot to put it on the shirt.</p>
@@ -1289,7 +1344,7 @@ async function ensureFit(t){
 async function ensureFitAll(list){for(const t of list)await ensureFit(t);}
 
 /* ---------- templates: storage ---------- */
-const SYNC_KEY=k=>/^(ov|turns|quads|names|hidden|excluded|ts|wm|wmimg|shirt|pfcolors|sidefront|sidechest|turned|approved|crop|cropdef|drawn|occ|occoff|occline|place_.+)$/.test(k);
+const SYNC_KEY=k=>/^(ov|turns|quads|names|hidden|excluded|ts|wm|wmimg|shirt|pfcolors|sidefront|sidechest|turned|approved|unhid|crop|cropdef|drawn|occ|occoff|occline|place_.+)$/.test(k);
 const LS={get(k,d){try{const v=localStorage.getItem('ms_'+k);return v?JSON.parse(v):d;}catch(e){return d;}},
   set(k,v){try{localStorage.setItem('ms_'+k,JSON.stringify(v));if(SYNC_KEY(k)){const m=syncMeta();m[k]=Date.now();localStorage.setItem('ms__meta',JSON.stringify(m));cloudQueue();}}catch(e){}}};
 function syncMeta(){try{return JSON.parse(localStorage.getItem('ms__meta')||'{}');}catch(e){return {};}}
@@ -1327,7 +1382,7 @@ async function initStore(){
   if(!idb){memoryMode=true;setStoreStatus(IDB_LOCKED?'Your saved photos are locked by another Mockup Studio tab or window. Close the others, then refresh this page.':'This browser won\'t save photos you add. They\'ll disappear when you close the page.');}
   await reload();
 }
-let memMine=[];
+let memMine=[],hiddenTpls=[],mpFilter='all';
 async function reload(){
   const quads=LS.get('quads',{}), names=LS.get('names',{}), hidden=LS.get('hidden',[]);
   const bAll=builtins.map((t,i)=>{const sl={...(t.sleeves||{})};for(const k of ['left','right'])if(quads[t.id+':'+k])sl[k]={quad:quads[t.id+':'+k]};
@@ -1337,7 +1392,9 @@ async function reload(){
   for(const m of mine){if(!localImgs.has(m.id))localImgs.set(m.id,URL.createObjectURL(m.blob));}
   const own=memoryMode?memMine:mine.map(m=>({arc:m.view&&m.view!=='front'?.2:0,id:m.id,name:m.name,kind:m.kind,view:m.view||'front',scene:m.scene||null,sex:m.sex||null,setId:m.setId||null,seedSleeves:m.seedSleeves||null,pose:m.pose||null,facing:m.facing||null,areaIn:m.areaIn||undefined,chestTurn:typeof m.chestTurn==='number'?m.chestTurn:undefined,farHide:m.farHide||null,group:'mine',quad:m.quad,sleeves:m.sleeves||{},manual:m.manual||{},body:m.body||null,createdAt:m.createdAt}));
   // hidden built-ins leave the studio but stay available as poses for generating new models
-  poseTemplates=bAll;const b=bAll.filter(t=>!hidden.includes(t.id));
+  // the old built-in side views (left/right sleeve shots) start hidden; restoring one adds it to 'unhid'
+  const unhid=LS.get('unhid',[]),isHid=t=>hidden.includes(t.id)||((t.view||'front')!=='front'&&!unhid.includes(t.id));
+  poseTemplates=bAll;hiddenTpls=bAll.filter(isHid);const b=bAll.filter(t=>!isHid(t));
   templates=[...b,...own.sort((x,y)=>x.createdAt-y.createdAt)];
   for(const k of imgCache.keys())if(!templates.some(t=>t.id===k)){imgCache.delete(k);packCache.delete(k);}
   if(!curT())curId=shown()[0]?.id||templates[0]?.id||null;
@@ -1385,12 +1442,13 @@ async function renameTemplate(t,name){
   renderThumbs();
 }
 async function deleteTemplate(t){
-  if(t.builtin){const h=LS.get('hidden',[]);h.push(t.id);LS.set('hidden',h);}
+  if(t.builtin){const h=LS.get('hidden',[]);h.push(t.id);LS.set('hidden',h);LS.set('unhid',LS.get('unhid',[]).filter(x=>x!==t.id));}
   else if(!memoryMode){await idbTx('readwrite',st=>st.delete(t.id));await colDropModel(t.id);mdlTomb(t.id);}
   else memMine=memMine.filter(x=>x.id!==t.id);
   localImgs.delete(t.id); if(curId===t.id)curId=null; await reload();
 }
-async function restoreHidden(){LS.set('hidden',[]);await reload();toast('Built-in models restored.');}
+async function restoreHidden(){LS.set('unhid',[...new Set([...LS.get('unhid',[]),...hiddenTpls.map(t=>t.id)])]);LS.set('hidden',[]);await reload();toast('All hidden photos restored.');}
+async function restoreOne(t){LS.set('hidden',LS.get('hidden',[]).filter(x=>x!==t.id));if((t.view||'front')!=='front')LS.set('unhid',[...new Set([...LS.get('unhid',[]),t.id])]);await reload();toast('Restored “'+t.name+'”.');}
 
 /* ---------- rendering UI ---------- */
 const view=$('#view'), vctx=view.getContext('2d',{willReadFrequently:true});
@@ -1489,8 +1547,9 @@ async function learnedLayout(t,lm,fc,A){if(!lm)return null;
 function drawnOn(t,s){return !!(LS.get('drawn',{})[t.id]||{})[s];}
 function setDrawn(t,s,on){const m=LS.get('drawn',{}),o={...(m[t.id]||{})};if(on)o[s]=1;else delete o[s];if(Object.keys(o).length)m[t.id]=o;else delete m[t.id];LS.set('drawn',m);}
 function setApproved(t,on){if(on)freezeAreas(t);const m=LS.get('approved',{});if(on)m[t.id]=Date.now();else delete m[t.id];LS.set('approved',m);renderThumbs();approveUI();}
-function approveUI(){const t=curT(),b=$('#btn-approve');if(!b||!t)return;const on=isApproved(t);b.textContent=on?'✓ Approved — click to unapprove':'Approve this photo';b.classList.toggle('primary',!on);
-  $('#appr-hint').textContent=on?'Every design uses this photo’s setup.':'Check the logo and sleeve spots look right on this photo, then approve. Set up once; every design reuses it.';}
+function approveUI(){const t=curT(),b=$('#btn-approve');if(!b||!t)return;const on=isApproved(t);b.textContent=on?'✓ Print areas locked':'Lock print areas';b.classList.toggle('ok',on);
+  b.title=on?'Locked: every design uses this photo’s print areas, and new photos of the same pose copy them. Click to unlock.':'Check the front and sleeve spots look right on this photo, then lock them. Every design reuses them, and new photos of the same pose copy them.';
+  $('#appr-hint').textContent=b.title;}
 function renderThumbs(){setTimeout(approveUI,0);setTimeout(()=>{try{shirtUI();}catch(e){}},0);setTimeout(()=>{try{cropUI();}catch(e){}},0);requestAnimationFrame(fineUI);
   if(typeof updateDlCount==='function')try{updateDlCount();}catch(e){}
   const box=$('#thumbs');box.textContent='';
@@ -1498,22 +1557,29 @@ function renderThumbs(){setTimeout(approveUI,0);setTimeout(()=>{try{shirtUI();}c
     const b=document.createElement('button');b.className='thumb'+(t.id===curId?' on':'');
     const im=document.createElement('img');im.src=tplSrc(t);im.alt='';im.loading='lazy';
     const sp=document.createElement('span');sp.textContent=t.name;
-    b.append(im,sp);if(isApproved(t)){const ok=document.createElement('i');ok.className='okb';ok.title='Set up and approved';ok.textContent='✓';b.append(ok);}
+    b.append(im,sp);if(isApproved(t)){const ok=document.createElement('i');ok.className='okb';ok.title='Print areas locked';ok.textContent='✓';b.append(ok);}
     b.onclick=()=>{if(editMode)cancelEdit();curId=t.id;renderThumbs();scheduleRender();};
     box.append(b);
   }
   if(!shown().length){const p=document.createElement('p');p.className='small muted';p.textContent='No photos of this type yet.';box.append(p);}
 }
+function mpMatch(t){return mpFilter==='all'||mpFilter==='hidden'||t.group===mpFilter||t.sex===mpFilter;}
 function renderList(){
-  const box=$('#tlist');box.textContent='';
-  $('#tlist-empty').style.display=templates.length?'none':'block';
-  for(const t of templates){
+  const box=$('#tlist');box.textContent='';const hid=mpFilter==='hidden';
+  $$('#mp-filter button').forEach(b=>b.classList.toggle('on',b.dataset.mf===mpFilter));$('#mp-hid-n').textContent=hiddenTpls.length?' '+hiddenTpls.length:'';
+  const list=hid?hiddenTpls:templates.filter(mpMatch);
+  $('#tlist-empty').style.display=list.length?'none':'block';$('#tlist-empty').textContent=hid?'Nothing hidden.':'None yet.';
+  $('#btn-restore').style.display=hid&&list.length?'':'none';$('#mp-hid-note').style.display=hid?'':'none';
+  for(const t of list){
     const d=document.createElement('div');d.className='titem';
     const im=document.createElement('img');im.src=tplSrc(t);im.alt='';im.loading='lazy';
     const b=document.createElement('div');b.className='b';
+    if(hid){const nm=document.createElement('div');nm.className='small';nm.style.fontWeight='600';nm.textContent=t.name;
+      const row=document.createElement('div');row.className='row';const r=document.createElement('button');r.textContent='Restore';r.onclick=()=>restoreOne(t).then(renderList);row.append(r);
+      im.style.opacity='.6';b.append(nm,row);d.append(im,b);box.append(d);continue;}
     const inp=document.createElement('input');inp.type='text';inp.value=t.name;inp.maxLength=60;
     inp.onchange=()=>{const v=inp.value.trim();if(v&&v!==t.name)renameTemplate(t,v).catch(()=>toast('Couldn\'t rename.'));};
-    const badge=document.createElement('span');badge.className='badge';badge.textContent=t.kind==='hoodie'?'Hoodie':'Tee';
+    const badge=document.createElement('span');badge.className='badge';badge.textContent=(t.kind==='hoodie'?'Hoodie · ':'')+(t.builtin?'Built-in':'Yours');
     const row=document.createElement('div');row.className='row';
     const e=document.createElement('button');e.textContent='View';e.onclick=()=>viewOpen(t.id);im.style.cursor='zoom-in';im.onclick=()=>viewOpen(t.id);
     const x=document.createElement('button');x.textContent=t.builtin?'Hide':'Delete';x.className='danger';
@@ -1522,7 +1588,7 @@ function renderList(){
     if(t.builtin&&t.custom){const r=document.createElement('button');r.textContent='Reset area';r.onclick=()=>resetQuad(t).then(()=>toast('Print area reset.'));row.append(r);}b.append(inp,badge,row);d.append(im,b);box.append(d);
   }
 }
-async function removeTpl(t){const ok=t.builtin?await confirmDlg('Hide “'+t.name+'”?','It won\'t show in the studio. You can bring built-in models back below.','Hide'):await confirmDlg('Delete “'+t.name+'”?',(CS.uid?'This removes the photo, its shirt colors and its print area from your account on every computer.':'This removes the photo, its shirt colors and its print area from this browser.')+' It can\'t be undone.');if(!ok)return false;try{await deleteTemplate(t);toast(t.builtin?'Hidden.':'Deleted.');return true;}catch(err){toast('Couldn\'t remove it.');return false;}}
+async function removeTpl(t){const ok=t.builtin?await confirmDlg('Hide “'+t.name+'”?','It won\'t show in the studio. You can bring it back from the Hidden filter on the Model photos tab.','Hide'):await confirmDlg('Delete “'+t.name+'”?',(CS.uid?'This removes the photo, its shirt colors and its print area from your account on every computer.':'This removes the photo, its shirt colors and its print area from this browser.')+' It can\'t be undone.');if(!ok)return false;try{await deleteTemplate(t);toast(t.builtin?'Hidden.':'Deleted.');return true;}catch(err){toast('Couldn\'t remove it.');return false;}}
 /* larger view of a model photo, with arrows to step through the list */
 let VW=null;
 function viewShow(){const t=templates.find(x=>x.id===VW);if(!t)return viewClose();const i=templates.indexOf(t);
@@ -1544,9 +1610,9 @@ function turnUI(t){const sl=editMode&&editSlot!=='front';$('#turn-row').style.di
 $('#turn-in').oninput=()=>{const t=curT();if(!t)return;editTurn=turnDefault(t,editSlot)+(+$('#turn-in').value);turnUI(t);scheduleRender();};
 function startEdit(){const t=curT();if(!t)return;const sfE=viewOf(t)!=='front'&&slot==='front';if(sfE&&!sideFrontOn(t)){const m=LS.get('sidefront',{});m[t.id]=1;LS.set('sidefront',m);}const sfA=sfE?sideFrontArea(t):null;if(sfE&&!sfA){toast('Couldn\'t place a front area on this photo. Fix the sleeve area first.');return;}
   editMode=true;editSlot=viewOf(t)==='front'||sfE?slot:viewOf(t);editTurn=editSlot==='front'?null:turnOf(t,editSlot);turnUI(t);const a=sfE?sfA.q:areaOf(t,editSlot)||defaultSleeveQuad(editSlot);editOrig=a.map(p=>({...p}));editQuad=a.map(p=>({...p}));$('#hint').textContent='Editing the '+SLOT_NAMES[editSlot].toLowerCase()+' print area. Drag the corners, or drag inside to move it.';view.style.touchAction='none';view.style.cursor='crosshair';
-  $('#btn-edit').style.display='none';$('#btn-save-area').style.display='';$('#btn-apply-sim').style.display='';$('#btn-cancel-area').style.display='';$('#btn-autofit').style.display=editSlot==='front'?'none':'';if(sfE)$('#btn-apply-sim').style.display='none';$('#hint').style.display='block';scheduleRender();}
+  $('#btn-edit').disabled=true;$('#btn-edit').textContent='Editing print area…';$('#edit-actions').style.display='';$('#btn-save-area').style.display='';$('#btn-apply-sim').style.display='';$('#btn-cancel-area').style.display='';$('#btn-autofit').style.display=editSlot==='front'?'none':'';if(sfE)$('#btn-apply-sim').style.display='none';$('#hint').style.display='block';scheduleRender();}
 function endEdit(){editMode=false;editQuad=null;drag=null;$('#turn-row').style.display='none';view.style.touchAction='';view.style.cursor='';
-  $('#btn-edit').style.display='';$('#btn-save-area').style.display='none';$('#btn-apply-sim').style.display='none';$('#btn-cancel-area').style.display='none';$('#btn-autofit').style.display='none';$('#hint').style.display='none';scheduleRender();}
+  $('#btn-edit').disabled=false;$('#btn-edit').textContent='Adjust print area';$('#edit-actions').style.display='none';$('#btn-save-area').style.display='none';$('#btn-apply-sim').style.display='none';$('#btn-cancel-area').style.display='none';$('#btn-autofit').style.display='none';$('#hint').style.display='none';scheduleRender();}
 function cancelEdit(){endEdit();}
 /* ---------- drag the logo on the preview: move, resize (keeps shape), rotate; optional warp grid. Saves to this photo only ---------- */
 let WARP_ON=false,LD=null,SEL=null; // SEL: photo id whose logo was clicked (handles show only then)
@@ -1650,7 +1716,7 @@ function drawCrop(x){if(!CROP_ON)return;const t=curT();if(!t||!t.quad)return;con
   const r=cropRect(t,W,H,A);x.save();x.fillStyle='rgba(0,0,0,.55)';x.beginPath();x.rect(0,0,W,H);x.rect(r.sx,r.sy,r.cw,r.ch);x.fill('evenodd');
   x.strokeStyle='#fff';x.lineWidth=Math.max(2,W/400);x.setLineDash([10,6]);x.strokeRect(r.sx,r.sy,r.cw,r.ch);x.restore();}
 function cropSave(o){const t=curT();if(!t)return;const m=LS.get('crop',{});const c={...(m[t.id]||{z:cropDefZ()}),...o};if(c.z<=1.001&&c.cx==null)delete m[t.id];else m[t.id]=c;LS.set('crop',m);cropUI();scheduleRender();}
-function cropUI(){const t=curT();const c=t&&cropOf(t),z=Math.round((c?c.z:cropDefZ())*100);$('#crop-z').value=z;$('#crop-zv').textContent=z+'%'+(c?'':' (all photos)');
+function cropUI(){const t=curT();const c=t&&cropOf(t),z=Math.round((c?c.z:cropDefZ())*100);$('#crop-z').value=z;$('#crop-zv').textContent=z+'%'+(c?'':' (default)');
   const d=Math.round(cropDefZ()*100);$('#crop-def').value=d;$('#crop-defv').textContent=d+'%';$('#crop-btn').classList.toggle('primary',CROP_ON);$('#crop-btn').textContent=CROP_ON?'Done cropping':'Crop this photo';}
 view.addEventListener('pointerdown',e=>{if(!CROP_ON||editMode||!curT())return;e.stopImmediatePropagation();e.preventDefault();const t=curT(),W=view.width,H=view.height,r=cropRect(t,W,H,cropAspect($('#out-size').value,W,H)||W/H);
   const pt=canvasPt(e);CROP_DRAG={p:pt,cx:r.sx+r.cw/2,cy:r.sy+r.ch/2,W,H};view.setPointerCapture(e.pointerId);},true);
@@ -1811,7 +1877,7 @@ $$('#slots button').forEach(b=>b.onclick=()=>{
   const t=curT();
   // a side photo also shows the chest print, so the front design stays editable here instead of jumping to a front photo
   if(t&&v==='front'&&viewOf(t)!=='front'&&t.chestQ&&!sideFrontOn(t)){const m=LS.get('sidefront',{});m[t.id]=1;LS.set('sidefront',m);toast('Front design turned on for this side photo. Untick “Show the front design” in Adjust to hide it again.',4500);scheduleRender();}
-  if(t&&v==='front'&&viewOf(t)!=='front'){if(!t.chestQ)toast('Couldn\'t find this photo\'s sleeve area, so the front design can\'t be placed. Fix the sleeve area first (Adjust print area).',5000);else if(t.chestGuess)toast('The chest edge is hard to read on this photo, so the front design is placed by estimate. Click the logo and drag it into place, then Approve.',6000);}
+  if(t&&v==='front'&&viewOf(t)!=='front'){if(!t.chestQ)toast('Couldn\'t find this photo\'s sleeve area, so the front design can\'t be placed. Fix the sleeve area first (Adjust print area).',5000);else if(t.chestGuess)toast('The chest edge is hard to read on this photo, so the front design is placed by estimate. Click the logo and drag it into place, then Lock print areas.',6000);}
   else if(t&&viewOf(t)!==v&&!(viewOf(t)==='front')){const m=shown().find(x=>viewOf(x)===v)||templates.find(x=>viewOf(x)===v);if(m){curId=m.id;renderThumbs();}}
   scheduleRender();
 });
@@ -1976,7 +2042,7 @@ async function libSave(file,canvas){
   }catch(e){libSaved.delete(file.name+':'+file.size);console.warn('library save failed',e);}}
 let libRows=[];
 async function libOpen(){$('#lib').classList.add('on');$('#acct-menu').classList.remove('on');
-  if(!sb||!CS.uid){$('#lib-note').textContent='Log in (Printify tab) to keep a library of your designs in your account.';$('#lib-grid').textContent='';return;}
+  if(!sb||!CS.uid){$('#lib-note').textContent='Log in (top right) to keep a library of your designs in your account.';$('#lib-grid').textContent='';return;}
   $('#lib-grid').textContent='Loading…';
   const {data,error}=await sb.from('design_library').select('id,name,path,width,height,thumb,created_at').order('created_at',{ascending:false});
   if(error){$('#lib-grid').textContent='Couldn\'t load your library.';return;}libRows=data||[];libRender();}
@@ -2007,16 +2073,18 @@ const cfBase=()=>($('#cf-url').value||'http://127.0.0.1:8188').replace(/\/+$/,''
 const GEN_POSES=['m01','m03','f04','f07'];
 function cfPoseList(){return poseTemplates.filter(t=>GEN_POSES.includes(t.id));}
 const poseRef=id=>poseTemplates.find(t=>t.id===id)||templates.find(t=>t.id===id);
-function cfRenderPoses(){const box=$('#cf-poses');box.textContent='';
-  for(const t of cfPoseList()){const d=document.createElement('div');d.className='gtile'+(CF.sel.has(t.id)?' sel':'');d.style.cssText='position:relative;padding:0;cursor:pointer;outline:'+(CF.sel.has(t.id)?'3px solid var(--accent,#2563eb)':'none');
-    const c=document.createElement('div');c.style.cssText='position:relative;aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:#000';
-    const a=document.createElement('img');a.src=t.file;a.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.45';a.loading='lazy';
-    const b=document.createElement('img');b.src='vendor/poses/'+t.id+'.png';b.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;mix-blend-mode:screen';b.loading='lazy';
-    c.append(a,b);const sp=document.createElement('span');sp.textContent=t.id.toUpperCase()+(viewOf(t)==='front'?'':' side');d.append(c,sp);
+function cfRenderPoses(){const box=$('#cf-poses');box.textContent='';const cnt={men:0,women:0};
+  for(const t of cfPoseList()){const d=document.createElement('div');const on=CF.sel.has(t.id);d.className='gtile'+(on?' sel on':'');d.style.cssText='position:relative;padding:0;cursor:pointer';
+    const c=document.createElement('div');c.style.cssText='position:relative;aspect-ratio:4/5;overflow:hidden;background:#000';
+    const a=document.createElement('img');a.src=t.file;a.alt='';a.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:'+(on?1:.6);a.loading='lazy';
+    c.append(a);const w=t.group==='women';cnt[w?'women':'men']++;const sp=document.createElement('span');sp.textContent=(w?'Woman ':'Man ')+cnt[w?'women':'men'];d.append(c,sp);
     d.onclick=()=>{CF.sel.has(t.id)?CF.sel.delete(t.id):CF.sel.add(t.id);cfRenderPoses();};box.append(d);}
-  $('#cf-n').textContent=CF.sel.size+' selected';$('#cf-go').disabled=!CF.ok||!CF.sel.size||CF.busy;}
+  $('#cf-n').textContent=CF.sel.size+' picked';$('#cf-go').disabled=!CF.ok||!CF.sel.size||CF.busy;
+  const why=$('#cf-why');if(why)why.textContent=CF.busy?'':!CF.ok?'Connect to ComfyUI first (button at the top).':!CF.sel.size?'Pick at least one model above.':(()=>{const n=CF.sel.size*(+$('#cf-per').value||1);return 'Makes '+n+' model'+(n>1?'s':'')+' ('+n*2+' photos).';})();
+  const st=$('#g-setting'),bg=$('#cf-bg');if(st&&bg){const same=bg.value==='same';st.disabled=!same;$('#g-setting-l').style.opacity=same?1:.55;}}
 $$('[data-pf]').forEach(b=>b.onclick=()=>{const f=b.dataset.pf;for(const t of cfPoseList())if(f==='all'||f===t.group)CF.sel.add(t.id);cfRenderPoses();});
 $('#cf-none').onclick=()=>{CF.sel.clear();cfRenderPoses();};
+for(const id of ['cf-per','cf-bg'])$('#'+id).addEventListener('change',()=>cfRenderPoses());
 async function cfCheck(){$('#cf-st').textContent='Connecting…';setTimeout(cfFileLists,500);
   try{const r=await fetch(cfBase()+'/object_info/ModelPatchLoader');if(!r.ok)throw 0;const j=await r.json();
     const names=JSON.stringify(j);CF.ok=true;
@@ -2396,10 +2464,10 @@ function xcName(hex){return hex?(allColors().find(c=>c[1]===hex)||['Custom'])[0]
 function xcReal(hex,list){return !hex||list.every(t=>t.scene||hasColor(t.id,hex));}
 function xcUI(){const box=$('#xc-box');if(!box)return;box.textContent='';const sel=new Set(xcList()),list=shown().filter(t=>!excluded.has(t.id)),sells=new Set(LS.get('pfcolors',[]).map(c=>canonHex(c.name,c.hex)));
   const cols=allColors().slice().sort((a,b)=>(sells.has(b[1])?1:0)-(sells.has(a[1])?1:0));
-  for(const [n,hex] of cols){const b=document.createElement('button');b.className='small'+(sel.has(hex)?' primary':'');const real=xcReal(hex,list);
+  for(const [n,hex] of cols){const b=document.createElement('button');b.className='small pill'+(sel.has(hex)?' on':'');const real=xcReal(hex,list);
     b.innerHTML='<span style="display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid #888;vertical-align:-2px;margin-right:5px;background:'+(hex||'#161616')+'"></span>'+n+(real?' ✓':'');b.title=real?'Real AI color photos':'Quick preview coloring (no AI photos yet)';
     b.onclick=()=>{const s2=new Set(xcList());if(s2.has(hex))s2.delete(hex);else s2.add(hex);XC=[...s2];if(!XC.length)XC=null;xcUI();};box.append(b);}
-  const k=xcList().length;$('#xc-count').textContent=k>1?'· '+k+' colors':'';$('#btn-dl').textContent=k>1?'Download this one ('+k+' colors, .zip)':'Download this one';}
+  const k=xcList().length;$('#xc-count').textContent=k>1?'· '+k+' colors':'';$('#btn-dl').textContent=k>1?'Download this photo ('+k+' colors, .zip)':'Download this photo';}
 async function withColor(hex,fn){const keep=SHIRT;SHIRT={hex:hex||'',name:xcName(hex)};colorPacks.clear();smallPacks.clear();try{return await fn();}finally{SHIRT=keep;colorPacks.clear();smallPacks.clear();}}
 $('#xc-listing').onclick=()=>{const L=LS.get('pfcolors',[]).map(c=>canonHex(c.name,c.hex)).filter(h=>h!==null);XC=L.length?[...new Set(L)]:null;if(!L.length)toast('Load a Printify product first to use its colors.');xcUI();};
 $('#xc-ai').onclick=()=>{const list=shown().filter(t=>!excluded.has(t.id));XC=[...new Set(allColors().map(c=>c[1]).filter(h=>h&&xcReal(h,list)))];XC.unshift('');xcUI();};
@@ -2541,6 +2609,10 @@ function renderDlist(){
 function removeDesign(k){if(!designs[k])return;designs[k]=null;designCache.key='';setSlot(slot);scheduleRender();scheduleGrid();updateDlCount();toast('Removed the '+SLOT_NAMES[k].toLowerCase()+' design.');}
 
 /* ---------- account menu ---------- */
+function authOpen(){$('#auth').classList.add('on');setTimeout(()=>$('#pf-email').focus(),30);}
+$('#auth-close').onclick=()=>$('#auth').classList.remove('on');
+$('#auth').addEventListener('click',e=>{if(e.target.id==='auth')$('#auth').classList.remove('on');});
+$('#pf-auth-open').onclick=authOpen;
 function acctUI(session){
   $('#acct-btn').textContent=session?'Account ▾':'Log in';
   $('#acct-who').textContent=session?'Signed in as '+session.user.email:'Not logged in';
@@ -2549,12 +2621,10 @@ function acctUI(session){
 }
 $('#acct-btn').onclick=async e=>{e.stopPropagation();
   const {data:{session}}=sb?await sb.auth.getSession():{data:{session:null}};
-  if(!session){go('printify');$('#pf-email').focus();return;}
+  if(!session){authOpen();return;}
   acctUI(session);$('#acct-menu').classList.toggle('on');};
 document.addEventListener('click',e=>{if(!e.target.closest('.acct'))$('#acct-menu').classList.remove('on');});
 const closeMenu=()=>$('#acct-menu').classList.remove('on');
-$('#mi-printify').onclick=()=>{closeMenu();go('printify');};
-$('#mi-photos').onclick=()=>{closeMenu();go('templates');};
 $('#mi-units').onclick=()=>{TS.units=TS.units==='px'?'in':'px';LS.set('ts',TS);tsUI();$('#mi-units-v').textContent=TS.units==='px'?'Pixels':'Inches';};
 $('#mi-ts').onclick=()=>{TS.on=!TS.on;LS.set('ts',TS);tsUI();scheduleRender();scheduleGrid();$('#mi-ts-v').textContent=TS.on?'On':'Off';};
 $('#mi-stamp').onclick=()=>{closeMenu();go('studio');$('#wm-file').closest('.card').scrollIntoView({behavior:'smooth',block:'start'});};
@@ -2576,7 +2646,7 @@ async function pfCall(action,extra={}){
 async function pfRefreshAuth(){
   if(!sb){$('#pf-auth-msg').textContent='Sign-in service didn\'t load. Check your connection and reload.';return;}
   const {data:{session}}=await sb.auth.getSession();acctUI(session);
-  $('#pf-auth').style.display=session?'none':'block';$('#pf-app').style.display=session?'block':'none';
+  $('#pf-auth').style.display=session?'none':'block';$('#pf-app').style.display=session?'block':'none';if(session)$('#auth').classList.remove('on');
   if(!session)return;
   $('#pf-who').textContent=session.user.email;
   const {data,error}=await sb.from('printify_connections').select('shops').maybeSingle();
@@ -2658,7 +2728,7 @@ function pfSelUI(){$('#pf-kit').disabled=!PFSEL.size;$('#pf-kit').textContent=PF
 $('#pf-kit').onclick=async()=>{
   if(!window.JSZip){toast('Zip tool didn\'t load.');return;}
   if(!shown().some(x=>viewOf(x)==='front'&&!excluded.has(x.id))){toast('Pick at least one front photo in the studio first.');return;}
-  {const un=shown().filter(x=>!excluded.has(x.id)&&!isApproved(x));if(un.length&&!confirm(un.length+' photo'+(un.length>1?'s are':' is')+' not approved yet, so the logo spot hasn’t been checked on '+(un.length>1?'them':'it')+'.\n\nOK = make the kits anyway\nCancel = go back and approve them first (the ✓ on each thumbnail)'))return;}
+  {const un=shown().filter(x=>!excluded.has(x.id)&&!isApproved(x));if(un.length&&!confirm(un.length+' photo'+(un.length>1?'s are':' is')+' not locked yet, so the print spots haven’t been checked on '+(un.length>1?'them':'it')+'.\n\nOK = make the kits anyway\nCancel = go back and lock their print areas first (the ✓ on each thumbnail)'))return;}
   const keep={designs:{...designs},PL:JSON.parse(JSON.stringify(PL)),ts:TS.on,slot,linked:PF.linked};
   busy(true);$('#pf-kit').disabled=true;const zip=new JSZip(),fails=[];let done=0,imgs=0;const list=[...PFSEL.entries()];
   try{for(const [id,title] of list){done++;const lab='Product '+done+' of '+list.length;
@@ -2690,14 +2760,14 @@ $('#pf-kit').onclick=async()=>{
     ed.addEventListener('dblclick',()=>{const full=getComputedStyle(de).getPropertyValue('--appw').trim()==='100vw';const w=full?1180:innerWidth;setW(w);LS.set('appw',full?1180:99999);requestAnimationFrame(sizePanes);scheduleRender();});}
 })();
 $('#sf-on').onchange=e=>{const t=curT();if(!t)return;const m=LS.get('sidefront',{});if(e.target.checked)m[t.id]=1;else{delete m[t.id];const tm=LS.get('turned',{});delete tm[t.id];LS.set('turned',tm);}LS.set('sidefront',m);scheduleRender();scheduleGrid();};
-$('#tc-on').onchange=e=>{const t=curT();if(!t)return;const m=LS.get('turned',{});if(e.target.checked){m[t.id]=1;const f=LS.get('sidefront',{});f[t.id]=1;LS.set('sidefront',f);toast('Front design now drawn as a turned front view. Click it to move or resize, use the Turn slider to match her angle, then Approve.',6000);}else delete m[t.id];LS.set('turned',m);scheduleRender();scheduleGrid();};
+$('#tc-on').onchange=e=>{const t=curT();if(!t)return;const m=LS.get('turned',{});if(e.target.checked){m[t.id]=1;const f=LS.get('sidefront',{});f[t.id]=1;LS.set('sidefront',f);toast('Front design now drawn as a turned front view. Click it to move or resize, use the Turn slider to match her angle, then Lock print areas.',6000);}else delete m[t.id];LS.set('turned',m);scheduleRender();scheduleGrid();};
 setInterval(()=>{const t=curT(),r=$('#sf-row');if(!t||!r)return;const side=viewOf(t)!=='front';r.style.display=side?'':'none';if(side){$('#sf-on').checked=sideFrontOn(t)||turnedOn(t);$('#tc-on').checked=turnedOn(t);}},400);
 // slot switcher on the Adjust tab mirrors the one under Your designs
 document.querySelectorAll('#pl-slots button').forEach(b=>b.onclick=()=>{const o=document.querySelector('#slots button[data-slot='+b.dataset.ps+']');if(o)o.click();});
 setInterval(()=>{const on=(document.querySelector('#slots button.on')||{}).dataset;document.querySelectorAll('#pl-slots button').forEach(b=>b.classList.toggle('on',!!on&&b.dataset.ps===on.slot));},400);
 // right-side tabs: show one group of cards at a time instead of one long scroll
 (function(){const pane=$('#pane-right');if(!pane)return;const grp=h=>/Shirt color|Your designs/.test(h)?'design':/Placement|Realism/.test(h)?'adjust':'export';
-  const cards=[...pane.children].filter(c=>c.classList.contains('card'));cards.forEach(c=>{const h=(c.querySelector('h2')||{}).textContent||'';c.dataset.grp=grp(h);});
+  const cards=[...pane.children].filter(c=>c.classList.contains('card')||c.classList.contains('sec'));cards.forEach(c=>{const h=(c.querySelector('h2')||{}).textContent||'';c.dataset.grp=c.dataset.grp||grp(h);});
   const set=g=>{LS.set('rtab',g);pane.querySelectorAll('#rtabs button').forEach(b=>b.classList.toggle('on',b.dataset.rt===g));cards.forEach(c=>c.style.display=g==='all'||c.dataset.grp===g?'':'none');pane.scrollTop=0;};
   pane.querySelectorAll('#rtabs button').forEach(b=>b.onclick=()=>set(b.dataset.rt));set(LS.get('rtab','design'));
   window.rtab=set;})();
@@ -2725,7 +2795,7 @@ $('#pf-signup').onclick=async()=>{if(!sb)return;const email=$('#pf-email').value
   authBusy(true);const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});authBusy(false);
   if(error){pfMsg(error.message,'#pf-auth-msg');return;}
   if(!data.session)pfMsg('Check your email for a confirmation link, then sign in here.','#pf-auth-msg');else{$('#pf-pass').value='';pfRefreshAuth();}};
-$('#pf-signout').onclick=async()=>{if(sb)await sb.auth.signOut();PF.linked=null;pfLinkedUI();pfRefreshAuth();};
+
 $('#pf-connect-btn').onclick=async()=>{const t=$('#pf-token').value.trim();if(!t){pfMsg('Paste your token first.');return;}
   $('#pf-connect-btn').disabled=true;pfMsg('Checking token with Printify…');
   try{await pfCall('connect',{token:t});$('#pf-token').value='';pfMsg('Connected.');pfRefreshAuth();}catch(e){pfMsg(e.message);}finally{$('#pf-connect-btn').disabled=false;}};
@@ -2944,6 +3014,7 @@ $('#mp-up-go').onclick=async()=>{const fs=[...$('#mp-up-file').files];if(!fs.len
   if(last){curId=last;renderThumbs();scheduleRender();}
   toast((fs.length-bad)+' photo'+(fs.length-bad===1?'':'s')+' added'+(bad?`, ${bad} couldn't be read`:'')+'. Check the print area on each one.',4500);};
 $('#btn-restore').onclick=()=>restoreHidden();
+$$('#mp-filter button').forEach(b=>b.onclick=()=>{mpFilter=b.dataset.mf;renderList();});
 $('#vw-close').onclick=viewClose;
 $('#vw-del').onclick=async()=>{const i=templates.findIndex(x=>x.id===VW);if(i<0)return;const t=templates[i],nx=templates[i+1]||templates[i-1];
   if(await removeTpl(t)){if(nx&&templates.some(x=>x.id===nx.id)){VW=nx.id;viewShow();}else viewClose();}};$('#vw-prev').onclick=()=>viewStep(-1);$('#vw-next').onclick=()=>viewStep(1);
