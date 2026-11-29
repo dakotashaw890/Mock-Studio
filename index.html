@@ -131,6 +131,8 @@ label.file strong{font-size:14px}
 .thumb img{width:100%;height:92px;object-fit:cover;border-radius:8px;display:block;background:var(--soft)}
 .thumb span{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px}
 .thumb.on{border-color:var(--accent)}
+.thumb .tsel{position:absolute;top:3px;left:3px;margin:0;width:17px;height:17px;accent-color:var(--accent);cursor:pointer}
+.thumb.off img{opacity:.35}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .ctl{margin:12px 0}
 .ctl .lab{display:flex;justify-content:space-between;font-size:13px;font-weight:600;margin-bottom:4px}
@@ -1565,7 +1567,11 @@ function renderThumbs(){setTimeout(approveUI,0);setTimeout(()=>{try{shirtUI();}c
     const b=document.createElement('button');b.className='thumb'+(t.id===curId?' on':'');
     const im=document.createElement('img');im.src=tplSrc(t);im.alt='';im.loading='lazy';
     const sp=document.createElement('span');sp.textContent=t.name;
-    b.append(im,sp);if(isApproved(t)){const ok=document.createElement('i');ok.className='okb';ok.title='Print areas locked';ok.textContent='✓';b.append(ok);}
+    /* same "include in Download selected" tick as Grid preview */
+    const ck=document.createElement('input');ck.type='checkbox';ck.className='tsel';ck.checked=!excluded.has(t.id);ck.title='Include in Download selected';
+    ck.onclick=e=>e.stopPropagation();ck.onchange=()=>{ck.checked?excluded.delete(t.id):excluded.add(t.id);LS.set('excluded',[...excluded]);b.classList.toggle('off',!ck.checked);updateDlCount();scheduleGrid();};
+    if(excluded.has(t.id))b.classList.add('off');
+    b.append(im,sp,ck);if(isApproved(t)){const ok=document.createElement('i');ok.className='okb';ok.title='Print areas locked';ok.textContent='✓';b.append(ok);}
     b.onclick=()=>{if(editMode)cancelEdit();curId=t.id;renderThumbs();scheduleRender();};
     box.append(b);
   }
@@ -1995,7 +2001,8 @@ const excluded=new Set(LS.get('excluded',[]));
 let gridOn=false, gridJob=0, gridT;
 const smallPacks=new Map();
 async function smallPack(t){if(smallPacks.has(t.id))return smallPacks.get(t.id);const s=await shirtSrc(t);const p=makePack(s.img,360,s.rc);smallPacks.set(t.id,p);return p;}
-function updateDlCount(){const n=shown().filter(t=>designs[viewOf(t)]&&!excluded.has(t.id)).length;$('#btn-dl-all').textContent='Download selected ('+n+') .zip';}
+function updateDlCount(){const n=shown().filter(t=>designs[viewOf(t)]&&!excluded.has(t.id)).length,k=xcList().length,i=n*k;
+  $('#btn-dl-all').textContent='Download selected ('+n+' photo'+(n===1?'':'s')+(k>1?' × '+k+' colors':'')+' = '+i+' image'+(i===1?'':'s')+', .zip)';}
 function scheduleGrid(){if(!gridOn)return;clearTimeout(gridT);gridT=setTimeout(renderGrid,350);}
 async function renderGrid(){
   const job=++gridJob, box=$('#grid'); box.textContent='';
@@ -2004,7 +2011,7 @@ async function renderGrid(){
     const d=document.createElement('div');d.className='gtile'+(t.id===curId?' on':'')+(excluded.has(t.id)?' off':'');
     const c=document.createElement('canvas');const lab=document.createElement('label');const cb=document.createElement('input');cb.type='checkbox';cb.checked=!excluded.has(t.id);
     lab.append(cb,'Export');lab.onclick=e=>e.stopPropagation();
-    cb.onchange=()=>{cb.checked?excluded.delete(t.id):excluded.add(t.id);LS.set('excluded',[...excluded]);d.classList.toggle('off',!cb.checked);updateDlCount();};
+    cb.onchange=()=>{cb.checked?excluded.delete(t.id):excluded.add(t.id);LS.set('excluded',[...excluded]);d.classList.toggle('off',!cb.checked);updateDlCount();renderThumbs();};
     const sp=document.createElement('span');sp.textContent=t.name;
     d.append(c,lab,sp);d.onclick=()=>{if(editMode)cancelEdit();curId=t.id;$$('#grid .gtile').forEach(x=>x.classList.remove('on'));d.classList.add('on');renderThumbs();scheduleRender();window.scrollTo({top:0,behavior:'smooth'});};
     box.append(d);tiles.push([t,c]);
@@ -2032,8 +2039,8 @@ setTimeout(()=>{const sp=$('#splitT');if(!sp)return;let drag=false;
   sp.addEventListener('dblclick',()=>{LS.set('tcol',0);leftLayout();scheduleRender();});},0);
 function setGrid(on){gridOn=on;setTimeout(leftLayout,0);$('#v-grid').classList.toggle('on',on);$('#v-strip').classList.toggle('on',!on);$('#grid').style.display=on?'grid':'none';$('#thumbs').style.display=on?'none':'flex';$('#sel-ctl').style.display=on?'flex':'none';if(on)renderGrid();}
 $('#v-grid').onclick=()=>setGrid(true);$('#v-strip').onclick=()=>setGrid(false);
-$('#sel-all').onclick=()=>{shown().forEach(t=>excluded.delete(t.id));LS.set('excluded',[...excluded]);renderGrid();};
-$('#sel-none').onclick=()=>{shown().forEach(t=>excluded.add(t.id));LS.set('excluded',[...excluded]);renderGrid();};
+$('#sel-all').onclick=()=>{shown().forEach(t=>excluded.delete(t.id));LS.set('excluded',[...excluded]);renderGrid();renderThumbs();};
+$('#sel-none').onclick=()=>{shown().forEach(t=>excluded.add(t.id));LS.set('excluded',[...excluded]);renderGrid();renderThumbs();};
 
 
 
@@ -2416,6 +2423,8 @@ async function renderFull(t,sizeKey){const o=await renderCanvas(t,sizeKey);retur
 /* ---------- crop: per-photo frame (centre + zoom), else the all-photos zoom; used by every export size except the print close-up ---------- */
 function cropOf(t){return LS.get('crop',{})[t.id]||null;}
 function cropDefZ(){return LS.get('cropdef',{z:1}).z||1;}
+/* exports default to the full photo: a zoomed default (it had crept to 129% and cut off faces) is reset once */
+if(!LS.get('mig_cropfull',0)){if(cropDefZ()>1)LS.set('cropdef',{z:1});LS.set('mig_cropfull',1);}
 function cropRect(t,w,h,A){let cw,ch;if(w/h>A){ch=h;cw=h*A;}else{cw=w;ch=w/A;}const c=cropOf(t),z=Math.max(1,c?c.z:cropDefZ());cw/=z;ch/=z;
   let cx,cy;if(c&&c.cx!=null){cx=c.cx*w;cy=c.cy*h;}else{cx=t.quad.reduce((a,p)=>a+p.x,0)/4*w;const qc=t.quad.reduce((a,p)=>a+p.y,0)/4*h;cy=qc-ch*.45+ch/2;}
   const sx=Math.min(w-cw,Math.max(0,cx-cw/2)),sy=Math.min(h-ch,Math.max(0,cy-ch/2));return {sx,sy,cw,ch};}
@@ -2476,7 +2485,7 @@ function xcUI(){const box=$('#xc-box');if(!box)return;box.textContent='';const s
   for(const [n,hex] of cols){const b=document.createElement('button');b.className='small pill'+(sel.has(hex)?' on':'');const real=xcReal(hex,list);
     b.innerHTML='<span style="display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid #888;vertical-align:-2px;margin-right:5px;background:'+(hex||'#161616')+'"></span>'+n+(real?' ✓':'');b.title=real?'Real AI color photos':'Quick preview coloring (no AI photos yet)';
     b.onclick=()=>{const s2=new Set(xcList());if(s2.has(hex))s2.delete(hex);else s2.add(hex);XC=[...s2];if(!XC.length)XC=null;xcUI();};box.append(b);}
-  const k=xcList().length;$('#xc-count').textContent=k>1?'· '+k+' colors':'';$('#btn-dl').textContent=k>1?'Download this photo ('+k+' colors, .zip)':'Download this photo';}
+  const k=xcList().length;$('#xc-count').textContent=k>1?'· '+k+' colors':'';$('#btn-dl').textContent=k>1?'Download this photo ('+k+' colors, .zip)':'Download this photo';try{updateDlCount();}catch(e){}}
 async function withColor(hex,fn){const keep=SHIRT;SHIRT={hex:hex||'',name:xcName(hex)};colorPacks.clear();smallPacks.clear();try{return await fn();}finally{SHIRT=keep;colorPacks.clear();smallPacks.clear();}}
 $('#xc-listing').onclick=()=>{const L=LS.get('pfcolors',[]).map(c=>canonHex(c.name,c.hex)).filter(h=>h!==null);XC=L.length?[...new Set(L)]:null;if(!L.length)toast('Load a Printify product first to use its colors.');xcUI();};
 $('#xc-ai').onclick=()=>{const list=shown().filter(t=>!excluded.has(t.id));XC=[...new Set(allColors().map(c=>c[1]).filter(h=>h&&xcReal(h,list)))];XC.unshift('');xcUI();};
