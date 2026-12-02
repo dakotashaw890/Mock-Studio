@@ -64,6 +64,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:var(--a
 button.primary:hover:not(:disabled){background:#ff8d4d;border-color:#ff8d4d}
 button.big{padding:11px 18px;font-size:14.5px}
 button.pill{border-radius:999px;padding:6px 13px}
+.dir-grp{display:inline-flex;gap:4px;flex-wrap:nowrap}.dir-grp button.pill{white-space:nowrap;padding-left:9px!important;padding-right:9px!important}
 .dir-sep{width:1px;align-self:stretch;min-height:18px;background:var(--line);margin:0 2px}
 button.pill.on{background:color-mix(in srgb,var(--accent) 16%,var(--btn));color:#ffd3bb;border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
 button.ok{border-color:color-mix(in srgb,var(--ok) 60%,transparent);color:#86efac;background:color-mix(in srgb,var(--ok) 12%,var(--btn))}
@@ -259,9 +260,10 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
             <button class="pill" data-kind="men">Men</button>
             <button class="pill" data-kind="women">Women</button>
             <span class="dir-sep"></span>
-            <button class="pill on" data-dir="all" title="Every direction">Any</button>
-            <button class="pill" data-dir="left" title="Which way the body is turned: toward the left or right edge of the photo">◀ Left</button>
-            <button class="pill" data-dir="right" title="Which way the body is turned: toward the left or right edge of the photo">Right ▶</button>
+            <span class="dir-grp"><button class="pill on" data-dir="all" title="Every direction">Any</button>
+            <button class="pill" data-dir="left" title="Which way the body is turned: toward the left or right edge of the photo">◀ Left</button>
+            <button class="pill" data-dir="straight" title="Facing the camera">Straight</button>
+            <button class="pill" data-dir="right" title="Which way the body is turned: toward the left or right edge of the photo">Right ▶</button></span>
           </div>
         </div>
         <div class="row" style="justify-content:space-between;margin-bottom:8px">
@@ -412,7 +414,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
 <section class="tab" id="tab-templates">
   <div class="card">
     <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">Your model photos</h2><button class="primary" id="tl-upload">+ Upload model photos</button></div>
-    <div class="row" id="mp-filter" style="gap:6px;margin-bottom:10px"><button class="pill on" data-mf="all">All</button><button class="pill" data-mf="men">Men</button><button class="pill" data-mf="women">Women</button><button class="pill" data-mf="hidden">Hidden<span id="mp-hid-n" class="muted"></span></button><span class="dir-sep"></span><button class="pill on" data-mdir="all" title="Every direction">Any</button><button class="pill" data-mdir="left" title="Which way the body is turned: toward the left or right edge of the photo">◀ Left</button><button class="pill" data-mdir="right" title="Which way the body is turned: toward the left or right edge of the photo">Right ▶</button></div>
+    <div class="row" id="mp-filter" style="gap:6px;margin-bottom:10px"><button class="pill on" data-mf="all">All</button><button class="pill" data-mf="men">Men</button><button class="pill" data-mf="women">Women</button><button class="pill" data-mf="hidden">Hidden<span id="mp-hid-n" class="muted"></span></button><span class="dir-sep"></span><span class="dir-grp"><button class="pill on" data-mdir="all" title="Every direction">Any</button><button class="pill" data-mdir="left" title="Which way the body is turned: toward the left or right edge of the photo">◀ Left</button><button class="pill" data-mdir="straight" title="Facing the camera">Straight</button><button class="pill" data-mdir="right" title="Which way the body is turned: toward the left or right edge of the photo">Right ▶</button></span></div>
     <p class="small muted" id="mp-hid-note" style="display:none;margin:0 0 10px">Hidden photos stay out of the studio and exports. Nothing here is deleted. Restore any you want back.</p>
     <div id="mp-up" style="display:none;margin:0 0 10px;padding:10px;border:1px solid var(--line,#333);border-radius:10px">
       <div class="small" style="margin-bottom:8px">Upload model photos <span class="muted">(plain blank shirt, chest visible, JPG/PNG/WebP; you can pick several)</span></div>
@@ -1382,9 +1384,9 @@ function defaultQuad(kind){
   return [{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}];
 }
 const curT=()=>templates.find(t=>t.id===curId)||null;
-/* which way a photo's body is turned: 'left' / 'right' (toward that edge of the photo), or null for camera-facing / unknown.
+/* which way a photo's body is turned: 'left' / 'right' (toward that edge of the photo), 'straight' (facing the camera), or null (old side views).
    Saved facing first, then the one found when the photo was fitted, then the generator's name ("turned left"). */
-function faceDir(t){const f=t.facing||t._facing;if(f==='left'||f==='right')return f;const m=/turned (left|right)/i.exec(t.name||'');return m?m[1].toLowerCase():null;}
+function faceDir(t){const f=t.facing||t._facing;if(f==='left'||f==='right')return f;const m=/turned (left|right)/i.exec(t.name||'');if(m)return m[1].toLowerCase();return viewOf(t)==='front'?'straight':null;}
 function dirMatch(t,d){return d==='all'||faceDir(t)===d;}
 function shown(){return templates.filter(t=>dirMatch(t,dirFilter)).filter(t=>kindFilter==='all'||(kindFilter==='mine'?!t.builtin:kindFilter==='sleeves'?viewOf(t)!=='front':kindFilter==='hoodie'?t.kind==='hoodie':(t.group===kindFilter||t.sex===kindFilter)));}
 function setStoreStatus(msg){$('#store-status').textContent=msg;}
