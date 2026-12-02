@@ -42,6 +42,7 @@ header{padding:12px 16px 8px;max-width:var(--appw,1180px);margin:0 auto;display:
 header h1{font-size:20px;letter-spacing:-.02em}
 header h1 .mk{display:inline-block;width:30px;height:30px;margin-right:9px;vertical-align:-7px}
 header h1 .amp{color:#baf21d}
+@media (max-width:900px){#tab-group .gp-wrap{grid-template-columns:1fr!important}}
 header p{margin:0;color:var(--muted);font-size:13px}
 nav{max-width:var(--appw,1180px);margin:0 auto;padding:0 16px;display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line)}
 nav button,nav button.pill{flex:0 0 auto;border:0;border-radius:0;background:none;color:var(--muted);padding:10px 14px;border-bottom:2px solid transparent;margin-bottom:-1px}
@@ -195,6 +196,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
 </header>
 <nav>
   <button class="pill on" data-tab="studio">Studio</button>
+  <button class="pill" data-tab="group">Group photos</button>
   <button class="pill" data-tab="templates">Model photos</button>
   <button class="pill" data-tab="blanks">Make blank models</button>
   <button class="pill" data-tab="printify">Printify</button>
@@ -468,6 +470,43 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
 </section>
 
 <!-- BLANKS -->
+<section class="tab" id="tab-group">
+  <div class="gp-wrap" style="display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start">
+    <div class="card" style="padding:12px">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <h2 style="margin:0">Group photos</h2>
+        <div class="row small" style="gap:6px;flex-wrap:wrap">
+          <label class="file small" style="margin:0"><input type="file" id="gp-file" accept="image/png,image/jpeg,image/webp" multiple><strong>+ Upload group photo</strong></label>
+          <button class="small" id="gp-dl" disabled>Download</button>
+        </div>
+      </div>
+      <div id="gp-empty" class="muted small" style="padding:40px 10px;text-align:center">Upload a photo with two or more people in plain tees. The studio finds each person's chest, then you pick a design for each one.</div>
+      <div id="gp-stage" style="display:none;position:relative">
+        <canvas id="gp-view" style="width:100%;height:auto;display:block;border-radius:10px;background:#111;touch-action:none;cursor:crosshair"></canvas>
+        <p class="small muted" style="margin:6px 0 0">Click a box to pick that person. Drag inside a box to move it, drag a corner to reshape it. The orange box is the print area.</p>
+      </div>
+      <div id="gp-list" class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"></div>
+    </div>
+    <div class="card" style="padding:12px">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">People</h2>
+        <div class="row small" style="gap:6px"><button class="small" id="gp-find" disabled title="Find each person's chest automatically">Find people</button><button class="small" id="gp-add" disabled>+ Add</button></div></div>
+      <label class="row small" style="gap:6px;margin-bottom:8px" title="Hides the design where hair, arms or the background cross the box"><input type="checkbox" id="gp-keep" checked> Keep designs on the shirts</label>
+      <div id="gp-people" class="small muted">No photo yet.</div>
+      <div id="gp-edit" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--line,#333)">
+        <div class="row" style="justify-content:space-between;align-items:center"><strong id="gp-who">Person 1</strong><button class="small danger" id="gp-rm">Remove person</button></div>
+        <div class="row small" style="gap:6px;flex-wrap:wrap;margin:8px 0">
+          <label class="file small" style="margin:0"><input type="file" id="gp-dfile" accept="image/png,image/webp,image/jpeg"><strong>Upload design</strong></label>
+          <button class="small" id="gp-lib">From library</button><button class="small" id="gp-studio" title="Use the front design loaded in the Studio">Studio's front design</button>
+        </div>
+        <label class="row small" style="gap:6px">Size <input type="range" id="gp-size" min="40" max="120" value="85" style="flex:1"></label>
+        <label class="row small" style="gap:6px">Up / down <input type="range" id="gp-y" min="-20" max="45" value="10" style="flex:1"></label>
+        <div class="row small" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="small" id="gp-all">Use this design on everyone</button><button class="small" id="gp-clear">No design</button></div>
+      </div>
+      <div class="row small" style="gap:6px;margin-top:12px;flex-wrap:wrap"><button class="small" id="gp-rename" disabled>Rename photo</button><button class="small danger" id="gp-del" disabled>Delete photo</button></div>
+      <p class="small muted" style="margin:10px 0 0">Group photos are saved in this browser.</p>
+    </div>
+  </div>
+</section>
 <section class="tab" id="tab-blanks">
   <div class="card" id="cf-card">
     <div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px">
@@ -2128,7 +2167,8 @@ function libRender(){const q=$('#lib-q').value.trim().toLowerCase(),box=$('#lib-
     const im=document.createElement('img');im.src=r.thumb||'';im.alt='';im.style.cssText='width:100%;aspect-ratio:1;object-fit:contain;background:#3a3a3a;border-radius:8px';
     const nm=document.createElement('span');nm.textContent=r.name;
     const row=document.createElement('div');row.className='row';row.style.cssText='gap:4px;flex-wrap:wrap;margin-top:4px';
-    for(const [sl,lab] of [['front','Front'],['left','Left sleeve'],['right','Right sleeve']]){const b=document.createElement('button');b.className='small';b.textContent=lab;b.onclick=()=>libUse(r,sl,b);row.append(b);}
+    if(window.LIBG){const b=document.createElement('button');b.className='small primary';b.textContent='Use';b.onclick=async()=>{b.textContent='Loading…';b.disabled=true;try{const {data,error}=await sb.storage.from('designs').download(r.path);if(error)throw error;const cb=window.LIBG;window.LIBG=null;$('#lib').classList.remove('on');cb(new File([data],r.name,{type:data.type||'image/png'}));}catch(e){toast('Couldn\'t load that design.');b.textContent='Use';b.disabled=false;}};row.append(b);}
+    else for(const [sl,lab] of [['front','Front'],['left','Left sleeve'],['right','Right sleeve']]){const b=document.createElement('button');b.className='small';b.textContent=lab;b.onclick=()=>libUse(r,sl,b);row.append(b);}
     const del=document.createElement('button');del.className='small';del.textContent='Delete';del.onclick=async()=>{if(!await confirmDlg('Delete “'+r.name+'” from your library?','The file is removed from your account. Mockups you already exported aren\'t affected.'))return;
       await sb.storage.from('designs').remove([r.path]);await sb.from('design_library').delete().eq('id',r.id);libRows=libRows.filter(x=>x.id!==r.id);libRender();};
     row.append(del);d.append(im,nm,row);box.append(d);}}
@@ -2139,7 +2179,7 @@ async function libUse(r,sl,btn){const old=btn.textContent;btn.textContent='Loadi
     $('#lib').classList.remove('on');go('studio');setSlot(sl);scheduleRender();scheduleGrid();updateDlCount();
   }catch(e){toast('Couldn\'t load that design.');}finally{btn.textContent=old;btn.disabled=false;}}
 $('#shirt-custom').oninput=e=>setShirt(e.target.value,'Custom');shirtUI();
-$('#btn-lib').onclick=libOpen;$('#mi-lib').onclick=libOpen;$('#lib-close').onclick=()=>$('#lib').classList.remove('on');$('#lib-q').oninput=libRender;
+$('#btn-lib').onclick=$('#mi-lib').onclick=()=>{window.LIBG=null;libOpen();};$('#lib-close').onclick=()=>{window.LIBG=null;$('#lib').classList.remove('on');};$('#lib-q').oninput=libRender;
 
 /* ---------- ComfyUI on this computer: pose-guided blank models ---------- */
 window.CF={lastErr:'',ok:false,sel:new Set(),stop:false,busy:false};
@@ -3178,7 +3218,101 @@ const settings={
 };
 
 /* ---------- nav ---------- */
-function go(tab){$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));$$('.tab').forEach(s=>s.classList.toggle('on',s.id==='tab-'+tab));if(tab==='blanks'){cfRenderPoses();if(!CF.ok)cfCheck();}
+/* ---------- Group photos: several people, a design for each ---------- */
+const GP={db:null,list:[],cur:null,sel:0,img:null,pack:null,mask:null,dcache:new Map(),drag:null,busy:false};
+async function gpDB(){if(!GP.db)GP.db=await openIDB('fp-groups','groups');return GP.db;}
+function gpTx(mode,fn){return gpDB().then(db=>new Promise((res,rej)=>{if(!db)return rej(new Error('nostore'));const tx=db.transaction('groups',mode);const r=fn(tx.objectStore('groups'));tx.oncomplete=()=>res(r&&r.result);tx.onerror=()=>rej(tx.error);}));}
+async function gpLoadAll(){try{GP.list=(await gpTx('readonly',s=>s.getAll()))||[];}catch(e){GP.list=[];}GP.list.sort((a,b)=>b.createdAt-a.createdAt);}
+function gpSave(g){g.updatedAt=Date.now();return gpTx('readwrite',s=>s.put(g)).catch(()=>toast('Couldn\'t save that group photo in this browser.'));}
+const gpCur=()=>GP.list.find(g=>g.id===GP.cur)||null;
+function gpBox(cx,cy,w,h){return [{x:cx-w/2,y:cy},{x:cx+w/2,y:cy},{x:cx+w/2,y:cy+h},{x:cx-w/2,y:cy+h}];}
+async function gpDesign(p){if(!p.d||!p.d.blob)return null;const k=p.d.key||(p.d.key=p.d.name+':'+p.d.blob.size+':'+Math.random().toString(36).slice(2,7));
+  if(!GP.dcache.has(k))GP.dcache.set(k,loadDesignFile(new File([p.d.blob],p.d.name,{type:p.d.blob.type||'image/png'})));try{return await GP.dcache.get(k);}catch(e){GP.dcache.delete(k);return null;}}
+/* the shirt mask: clothes from the same shirt finder the Studio uses */
+async function gpMask(pack){const seg=await loadSeg();const c=document.createElement('canvas');c.width=pack.w;c.height=pack.h;c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pack.data),pack.w,pack.h),0,0);
+  const r=seg.segment(c);const take=i=>{const m=r.confidenceMasks[i];return {w:m.width,h:m.height,f:m.getAsFloat32Array().slice()};};const out={clothes:take(4),face:take(3)};if(r.close)r.close();return out;}
+async function gpOpen(id){GP.cur=id;GP.sel=0;GP.img=GP.pack=GP.mask=null;const g=gpCur();if(!g){gpUI();return;}
+  GP.img=await fileToImage(g.blob);GP.pack=makePack(GP.img,1600);gpUI();gpRender();
+  loadSeg().then(()=>gpMask(GP.pack)).then(m=>{if(GP.cur!==id)return;GP.mask=m;if(!g.people.length&&!g.found){g.found=1;gpFind(true);}else gpRender();}).catch(()=>{});}
+/* find people: one face = one person; the chest box sits under it, trimmed to the shirt */
+async function gpFind(auto){const g=gpCur();if(!g||!GP.pack)return;
+  if(!GP.mask){try{GP.mask=await gpMask(GP.pack);}catch(e){toast('Couldn\'t load the shirt finder. Use + Add to place boxes yourself.',6000);return;}}
+  const F=GP.mask.face,C=GP.mask.clothes,S=4,gw=Math.ceil(F.w/S),gh=Math.ceil(F.h/S),grid=new Uint8Array(gw*gh);
+  for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const v=F.f[Math.min(F.h-1,y*S)*F.w+Math.min(F.w-1,x*S)];if(v>.5)grid[y*gw+x]=1;}
+  const seen=new Int32Array(gw*gh).fill(-1),faces=[];
+  for(let i=0;i<gw*gh;i++){if(!grid[i]||seen[i]>=0)continue;const st=[i];seen[i]=faces.length;let n=0,x0=1e9,x1=-1,y0=1e9,y1=-1;
+    while(st.length){const j=st.pop(),x=j%gw,y=(j/gw)|0;n++;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+      for(const k of [j-1,j+1,j-gw,j+gw]){if(k<0||k>=gw*gh||seen[k]>=0||!grid[k])continue;if((k===j-1&&x===0)||(k===j+1&&x===gw-1))continue;seen[k]=faces.length;st.push(k);}}
+    faces.push({n,x0:x0*S/F.w,x1:(x1+1)*S/F.w,y0:y0*S/F.h,y1:(y1+1)*S/F.h});}
+  const big=Math.max(0,...faces.map(f=>f.n)),keep=faces.filter(f=>f.n>big*.18&&f.n>12);
+  const clothesAt=(x,y)=>{const xx=Math.min(C.w-1,Math.max(0,Math.round(x*C.w))),yy=Math.min(C.h-1,Math.max(0,Math.round(y*C.h)));return C.f[yy*C.w+xx]>.5;};
+  const ar=GP.pack.w/GP.pack.h,people=[];
+  for(const f of keep.sort((a,b)=>a.x0-b.x0)){const fw=f.x1-f.x0,fh=f.y1-f.y0;let cx=(f.x0+f.x1)/2,top=f.y1+fh*.7,w=fw*2.1;
+    // shirt width at chest height: walk out from the middle while it's still shirt
+    const yy=Math.min(.98,top+fw*ar*.5);let l=cx,r=cx;if(clothesAt(cx,yy)){while(l>0&&clothesAt(l-.004,yy))l-=.004;while(r<1&&clothesAt(r+.004,yy))r+=.004;w=Math.min(w,(r-l)*.72);const mid=(l+r)/2;if(Math.abs(mid-cx)<fw)cx=mid;}
+    const h=w*ar*1.2;if(top>.95)continue;people.push({q:gpBox(cx,top,w,Math.min(h,.98-top)),d:null,size:.85,y:.1});}
+  if(!people.length){if(!auto)toast('No people found. Use + Add to place a box on each chest.',5000);gpUI();gpRender();return;}
+  const old=g.people;people.forEach((p,i)=>{if(old[i]){p.d=old[i].d;p.size=old[i].size;p.y=old[i].y;}});g.people=people;GP.sel=0;await gpSave(g);gpUI();gpRender();
+  toast(people.length+' '+(people.length===1?'person':'people')+' found. Drag a box to fix it if needed.');}
+function gpDraw(ctx,out,showBoxes){ctx.putImageData(out,0,0);if(!showBoxes)return;const g=gpCur();if(!g)return;const W=out.width,H=out.height;
+  g.people.forEach((p,i)=>{const on=i===GP.sel;ctx.lineWidth=Math.max(2,W/500);ctx.strokeStyle=on?'#f97316':'rgba(255,255,255,.75)';ctx.setLineDash(on?[]:[8,6]);ctx.beginPath();p.q.forEach((pt,k)=>k?ctx.lineTo(pt.x*W,pt.y*H):ctx.moveTo(pt.x*W,pt.y*H));ctx.closePath();ctx.stroke();ctx.setLineDash([]);
+    const r=Math.max(5,W/220);if(on)for(const pt of p.q){ctx.fillStyle='#f97316';ctx.beginPath();ctx.arc(pt.x*W,pt.y*H,r,0,7);ctx.fill();}
+    ctx.font=`600 ${Math.max(12,W/70)}px system-ui`;ctx.fillStyle=on?'#f97316':'#fff';ctx.fillText(String(i+1),p.q[0].x*W+4,p.q[0].y*H-6);});}
+async function gpCompose(pack,mask){const g=gpCur(),out=new ImageData(new Uint8ClampedArray(pack.data),pack.w,pack.h);if(!g)return out;
+  const keepD=designs.front,keepSlot=slot,c=document.createElement('canvas');c.width=pack.w;c.height=pack.h;const ctx=c.getContext('2d');
+  try{for(const p of g.people){const d=await gpDesign(p);if(!d)continue;designs.front=d;designCache.key='';GUARD=false;curFlat=false;CAPTURN=false;curTurn=0;
+      const before=mask&&g.keep!==false?new Uint8ClampedArray(out.data):null;
+      withSlot('front',()=>{P.size=p.size;P.y=p.y;P.x=0;P.rot=0;P.curve=0;composite(pack,p.q,ctx,.12,out,12,null);});
+      if(before){const M=mask.clothes,W=pack.w,H=pack.h,xs=p.q.map(v=>v.x),ys=p.q.map(v=>v.y),x0=Math.max(0,Math.floor(Math.min(...xs)*W)-2),x1=Math.min(W,Math.ceil(Math.max(...xs)*W)+2),y0=Math.max(0,Math.floor(Math.min(...ys)*H)-2),y1=Math.min(H,Math.ceil(Math.max(...ys)*H)+2);
+        for(let y=y0;y<y1;y++){const my=Math.min(M.h-1,Math.floor(y*M.h/H));for(let x=x0;x<x1;x++){const mx=Math.min(M.w-1,Math.floor(x*M.w/W));if(M.f[my*M.w+mx]<.5){const k=(y*W+x)*4;out.data[k]=before[k];out.data[k+1]=before[k+1];out.data[k+2]=before[k+2];}}}}}}
+  finally{designs.front=keepD;designCache.key='';bindSlot(keepSlot);}return out;}
+let gpT=0;function gpRender(){clearTimeout(gpT);gpT=setTimeout(async()=>{const g=gpCur(),cv=$('#gp-view');if(!g||!GP.pack)return;cv.width=GP.pack.w;cv.height=GP.pack.h;
+  const out=await gpCompose(GP.pack,GP.mask);gpDraw(cv.getContext('2d'),out,true);},30);}
+function gpUI(){const g=gpCur();$('#gp-empty').style.display=g?'none':'';$('#gp-stage').style.display=g?'':'none';
+  for(const id of ['gp-dl','gp-find','gp-add','gp-rename','gp-del'])$('#'+id).disabled=!g;$('#gp-keep').checked=!g||g.keep!==false;
+  const L=$('#gp-list');L.textContent='';for(const x of GP.list){const b=document.createElement('button');b.className='thumb'+(x.id===GP.cur?' on':'');const im=document.createElement('img');im.src=x.thumb||'';im.alt='';const sp=document.createElement('span');sp.textContent=x.name;b.append(im,sp);b.onclick=()=>gpOpen(x.id);L.append(b);}
+  const P2=$('#gp-people');P2.textContent='';if(!g){P2.textContent='No photo yet.';$('#gp-edit').style.display='none';return;}
+  if(!g.people.length){P2.textContent='No people marked yet. Press Find people, or + Add and drag the box onto a chest.';$('#gp-edit').style.display='none';return;}
+  g.people.forEach((p,i)=>{const r=document.createElement('button');r.className='pill'+(i===GP.sel?' on':'');r.style.margin='0 6px 6px 0';r.textContent=(i+1)+' · '+(p.d?p.d.name.replace(/\.[^.]+$/,'').slice(0,18):'no design');r.onclick=()=>{GP.sel=i;gpUI();gpRender();};P2.append(r);});
+  if(GP.sel>=g.people.length)GP.sel=g.people.length-1;const p=g.people[GP.sel];$('#gp-edit').style.display='';$('#gp-who').textContent='Person '+(GP.sel+1);
+  $('#gp-size').value=Math.round(p.size*100);$('#gp-y').value=Math.round(p.y*100);$('#gp-all').disabled=$('#gp-clear').disabled=!p.d;}
+async function gpSetDesign(file,all){const g=gpCur();if(!g||!g.people.length)return;try{await loadDesignFile(file);}catch(e){toast('Couldn\'t read that design.');return;}
+  const d={name:file.name||'design.png',blob:file};(all?g.people:[g.people[GP.sel]]).forEach(p=>p.d=d);await gpSave(g);gpUI();gpRender();}
+/* pointer: pick, move, reshape */
+function gpPt(e){const cv=$('#gp-view'),r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,rw:r.width,rh:r.height};}
+function gpInside(q,pt){let c=false;for(let i=0,j=3;i<4;j=i++){const a=q[i],b=q[j];if((a.y>pt.y)!==(b.y>pt.y)&&pt.x<(b.x-a.x)*(pt.y-a.y)/(b.y-a.y)+a.x)c=!c;}return c;}
+$('#gp-view').addEventListener('pointerdown',e=>{const g=gpCur();if(!g)return;const pt=gpPt(e),tol=14/pt.rw;
+  const sp=g.people[GP.sel];if(sp){const k=sp.q.findIndex(v=>Math.hypot((v.x-pt.x)*pt.rw,(v.y-pt.y)*pt.rh)<14);if(k>=0){GP.drag={i:GP.sel,k,p0:pt,q0:sp.q.map(v=>({...v}))};e.target.setPointerCapture(e.pointerId);return;}}
+  const i=g.people.findIndex(p=>gpInside(p.q,pt));if(i<0)return;GP.sel=i;GP.drag={i,k:-1,p0:pt,q0:g.people[i].q.map(v=>({...v}))};e.target.setPointerCapture(e.pointerId);gpUI();gpRender();});
+$('#gp-view').addEventListener('pointermove',e=>{const d=GP.drag,g=gpCur();if(!d||!g)return;const pt=gpPt(e),dx=pt.x-d.p0.x,dy=pt.y-d.p0.y,p=g.people[d.i];
+  p.q=d.q0.map((v,k)=>d.k<0||d.k===k?{x:v.x+dx,y:v.y+dy}:v);gpRender();});
+const gpUp=()=>{if(!GP.drag)return;GP.drag=null;const g=gpCur();if(g)gpSave(g);};$('#gp-view').addEventListener('pointerup',gpUp);$('#gp-view').addEventListener('pointercancel',gpUp);
+$('#gp-file').onchange=async e=>{const fs=[...e.target.files];e.target.value='';let last=null;
+  for(const f of fs){try{const img=await fileToImage(f);const [w,h]=fitSize(img.naturalWidth,img.naturalHeight,2400);const c=drawScaled(img,w,h);const blob=await canvasBlob(c,'image/jpeg',.93);
+      const tc=drawScaled(img,...fitSize(w,h,240));const g={id:'g'+Date.now()+Math.random().toString(36).slice(2,5),name:f.name.replace(/\.[^.]+$/,'').slice(0,60)||'Group photo',blob,thumb:tc.toDataURL('image/jpeg',.8),people:[],keep:true,createdAt:Date.now()};
+      await gpSave(g);GP.list.unshift(g);last=g.id;}catch(err){toast('Couldn\'t read '+f.name+'.');}}
+  if(last)gpOpen(last);};
+$('#gp-find').onclick=()=>gpFind(false);
+$('#gp-add').onclick=async()=>{const g=gpCur();if(!g)return;const n=g.people.length;g.people.push({q:gpBox(.5,.35,.18,.18*(GP.pack?GP.pack.w/GP.pack.h:1)*1.2),d:n?g.people[GP.sel].d:null,size:.85,y:.1});GP.sel=n;await gpSave(g);gpUI();gpRender();};
+$('#gp-rm').onclick=async()=>{const g=gpCur();if(!g||!g.people.length)return;g.people.splice(GP.sel,1);GP.sel=Math.max(0,GP.sel-1);await gpSave(g);gpUI();gpRender();};
+$('#gp-dfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)gpSetDesign(f,false);};
+$('#gp-studio').onclick=async()=>{const d=designs.front;if(!d||!d.orig){toast('Load a front design in the Studio first.');return;}try{const b=await canvasBlob(d.orig,'image/png');gpSetDesign(new File([b],(d.name||'front design').replace(/\.[^.]+$/,'')+'.png',{type:'image/png'}),false);}catch(e){toast('Couldn\'t copy the Studio design.');}};
+$('#gp-lib').onclick=()=>{window.LIBG=f=>gpSetDesign(f,false);libOpen();};
+$('#gp-all').onclick=async()=>{const g=gpCur();if(!g)return;const d=g.people[GP.sel].d;if(!d)return;g.people.forEach(p=>p.d=d);await gpSave(g);gpUI();gpRender();};
+$('#gp-clear').onclick=async()=>{const g=gpCur();if(!g)return;g.people[GP.sel].d=null;await gpSave(g);gpUI();gpRender();};
+$('#gp-size').oninput=e=>{const g=gpCur();if(!g||!g.people[GP.sel])return;g.people[GP.sel].size=+e.target.value/100;gpRender();};
+$('#gp-y').oninput=e=>{const g=gpCur();if(!g||!g.people[GP.sel])return;g.people[GP.sel].y=+e.target.value/100;gpRender();};
+$('#gp-size').onchange=$('#gp-y').onchange=()=>{const g=gpCur();if(g)gpSave(g);};
+$('#gp-keep').onchange=e=>{const g=gpCur();if(!g)return;g.keep=e.target.checked;gpSave(g);gpRender();};
+$('#gp-rename').onclick=async()=>{const g=gpCur();if(!g)return;const n=prompt('Name this group photo',g.name);if(!n)return;g.name=n.trim().slice(0,60);await gpSave(g);gpUI();};
+$('#gp-del').onclick=async()=>{const g=gpCur();if(!g)return;if(!await confirmDlg('Delete “'+g.name+'”?','The group photo and its design choices are removed from this browser.'))return;
+  await gpTx('readwrite',s=>s.delete(g.id)).catch(()=>{});GP.list=GP.list.filter(x=>x.id!==g.id);GP.cur=null;gpUI();if(GP.list.length)gpOpen(GP.list[0].id);};
+$('#gp-dl').onclick=async()=>{const g=gpCur();if(!g||!GP.img)return;if(!g.people.some(p=>p.d)){toast('Pick a design for at least one person first.');return;}
+  busy(true);try{const pack=makePack(GP.img,2400,null,true);let mask=null;if(g.keep!==false){try{mask=await gpMask(pack);}catch(e){}}
+    const out=await gpCompose(pack,mask);const c=document.createElement('canvas');c.width=pack.w;c.height=pack.h;c.getContext('2d').putImageData(out,0,0);
+    await saveFile(safeName(g.name)+'-group.jpg',await canvasBlob(c,'image/jpeg',.92));}catch(e){toast('Export failed.');}finally{busy(false);}};
+let gpStarted=false;async function gpStart(){if(gpStarted)return;gpStarted=true;await gpLoadAll();if(GP.list.length)gpOpen(GP.list[0].id);else gpUI();}
+function go(tab){if(tab==='group')setTimeout(gpStart,0);$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));$$('.tab').forEach(s=>s.classList.toggle('on',s.id==='tab-'+tab));if(tab==='blanks'){cfRenderPoses();if(!CF.ok)cfCheck();}
   if(tab==='studio'){scheduleRender();requestAnimationFrame(sizePanes);}}
 $$('nav button').forEach(b=>b.onclick=()=>{if(editMode&&b.dataset.tab!=='studio')cancelEdit();go(b.dataset.tab);});
 $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
