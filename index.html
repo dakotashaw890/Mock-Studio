@@ -3247,10 +3247,13 @@ async function gpFind(auto){const g=gpCur();if(!g||!GP.pack)return;
   const big=Math.max(0,...faces.map(f=>f.n)),keep=faces.filter(f=>f.n>big*.18&&f.n>12);
   const clothesAt=(x,y)=>{const xx=Math.min(C.w-1,Math.max(0,Math.round(x*C.w))),yy=Math.min(C.h-1,Math.max(0,Math.round(y*C.h)));return C.f[yy*C.w+xx]>.5;};
   const ar=GP.pack.w/GP.pack.h,people=[];
-  for(const f of keep.sort((a,b)=>a.x0-b.x0)){const fw=f.x1-f.x0,fh=f.y1-f.y0;let cx=(f.x0+f.x1)/2,top=f.y1+fh*.7,w=fw*2.1;
-    // shirt width at chest height: walk out from the middle while it's still shirt
-    const yy=Math.min(.98,top+fw*ar*.5);let l=cx,r=cx;if(clothesAt(cx,yy)){while(l>0&&clothesAt(l-.004,yy))l-=.004;while(r<1&&clothesAt(r+.004,yy))r+=.004;w=Math.min(w,(r-l)*.72);const mid=(l+r)/2;if(Math.abs(mid-cx)<fw)cx=mid;}
-    const h=w*ar*1.2;if(top>.95)continue;people.push({q:gpBox(cx,top,w,Math.min(h,.98-top)),d:null,size:.85,y:.1});}
+  for(const f of keep.sort((a,b)=>a.x0-b.x0)){const fw=f.x1-f.x0,fh=f.y1-f.y0,fx=(f.x0+f.x1)/2;
+    // collar: first shirt pixel straight down from the face (beards and necks are skipped)
+    let collar=f.y1;while(collar<.95&&!clothesAt(fx,collar))collar+=.004;if(collar>=.95)continue;
+    // shirt width a little below the collar, walking out from the middle
+    const yy=Math.min(.97,collar+fw*ar*.9);let l=fx,r=fx;if(clothesAt(fx,yy)){while(l>0&&clothesAt(l-.003,yy))l-=.003;while(r<1&&clothesAt(r+.003,yy))r+=.003;}
+    const sw=Math.max(fw*1.6,Math.min(r-l,fw*3.4)),cx=clothesAt(fx,yy)?fx*.55+(l+r)/2*.45:fx,w=sw*.6,top=collar+sw*ar*.1,h=w*ar*1.15;
+    if(top>.95)continue;people.push({q:gpBox(cx,top,w,Math.min(h,.98-top)),d:null,size:.85,y:.05});}
   if(!people.length){if(!auto)toast('No people found. Use + Add to place a box on each chest.',5000);gpUI();gpRender();return;}
   const old=g.people;people.forEach((p,i)=>{if(old[i]){p.d=old[i].d;p.size=old[i].size;p.y=old[i].y;}});g.people=people;GP.sel=0;await gpSave(g);gpUI();gpRender();
   toast(people.length+' '+(people.length===1?'person':'people')+' found. Drag a box to fix it if needed.');}
