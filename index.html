@@ -503,7 +503,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
         <div class="row small" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="small" id="gp-all">Use this design on everyone</button><button class="small" id="gp-clear">No design</button></div>
       </div>
       <div class="row small" style="gap:6px;margin-top:12px;flex-wrap:wrap"><button class="small" id="gp-rename" disabled>Rename photo</button><button class="small danger" id="gp-del" disabled>Delete photo</button></div>
-      <p class="small muted" style="margin:10px 0 0">Group photos are saved in this browser.</p>
+      <p class="small muted" style="margin:10px 0 0">Group photos and their designs sync to your account when you're logged in.</p>
     </div>
   </div>
 </section>
@@ -2980,7 +2980,7 @@ async function applyCloudState(){OVM=null;SHIRT=null;colorPacks.clear();smallPac
   await reload();for(const v of ['front','left','right','back'])if(designs[v])loadPlacement(v);bindSlot(slot);syncSliders();tsUI();renderThumbs();scheduleRender();scheduleGrid();}
 async function cloudLogin(ses){const uid=ses&&ses.user?ses.user.id:null;if(uid===CS.uid)return;CS.uid=uid;if(!uid){CS.state='off';syncUI();return;}
   try{await cloudPull();}catch(e){CS.state='error';syncUI();}
-  mdlSync();}
+  mdlSync();gpSync();}
 
 /* ---------- real shirt colors: ComfyUI repaints the shirt; photos sync to the account ---------- */
 async function colLoad(){try{const all=(await colTx('readonly',st=>st.getAll()))||[];for(const c of all)if(!colorUrls.has(c.k))colorUrls.set(c.k,URL.createObjectURL(c.blob));}catch(e){}}
@@ -3153,7 +3153,7 @@ async function mdlSync(){if(!CS.uid||!sb||memoryMode||!idb)return;if(MS.busy){MS
     for(const c of lc)if(!rk.has(c.k))await colPush(c);
   }catch(e){console.warn('model sync',e);}
   finally{MS.busy=false;if(changed){await reload();colorPacks.clear();smallPacks.clear();shirtUI();scheduleRender();scheduleGrid();}if(MS.again){MS.again=false;mdlSync();}}}
-addEventListener('focus',()=>{if(CS.uid&&Date.now()-CS.lastPull>20000){cloudPull().catch(()=>{});mdlSync();}});
+addEventListener('focus',()=>{if(CS.uid&&Date.now()-CS.lastPull>20000){cloudPull().catch(()=>{});mdlSync();gpSync();}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&CS.uid&&CS.timer&&CS.state==='saving'){clearTimeout(CS.timer);cloudPush();}});
 pfRefreshAuth();
 
@@ -3223,7 +3223,36 @@ const GP={db:null,list:[],cur:null,sel:0,img:null,pack:null,mask:null,dcache:new
 async function gpDB(){if(!GP.db)GP.db=await openIDB('fp-groups','groups');return GP.db;}
 function gpTx(mode,fn){return gpDB().then(db=>new Promise((res,rej)=>{if(!db)return rej(new Error('nostore'));const tx=db.transaction('groups',mode);const r=fn(tx.objectStore('groups'));tx.oncomplete=()=>res(r&&r.result);tx.onerror=()=>rej(tx.error);}));}
 async function gpLoadAll(){try{GP.list=(await gpTx('readonly',s=>s.getAll()))||[];}catch(e){GP.list=[];}GP.list.sort((a,b)=>b.createdAt-a.createdAt);}
-function gpSave(g){g.updatedAt=Date.now();return gpTx('readwrite',s=>s.put(g)).catch(()=>toast('Couldn\'t save that group photo in this browser.'));}
+function gpSave(g){g.updatedAt=Date.now();gpQueue(g.id);return gpTx('readwrite',s=>s.put(g)).catch(()=>toast('Couldn\'t save that group photo in this browser.'));}
+/* sync: group photos and their designs follow your login (Supabase table group_photos, files under <you>/g/ in the models bucket) */
+const GS={busy:false,again:false,timers:new Map()};
+const gpNewId=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function gpMeta(g){return {name:g.name,thumb:g.thumb,keep:g.keep,createdAt:g.createdAt,found:g.found||0,people:g.people.map(p=>({q:p.q,size:p.size,y:p.y,d:p.d?{id:p.d.id,name:p.d.name,path:p.d.path||null}:null}))};}
+function gpQueue(id){if(!CS.uid||!sb)return;clearTimeout(GS.timers.get(id));GS.timers.set(id,setTimeout(async()=>{GS.timers.delete(id);try{const g=await gpTx('readonly',s=>s.get(id));if(g)await gpPush(g);}catch(e){console.warn('group sync',e);}},900));}
+async function gpPush(g){const path=CS.uid+'/g/'+g.id+'.jpg';let dirty=false;
+  if(!g.cloud){const up=await sb.storage.from('models').upload(path,g.blob,{upsert:true,contentType:'image/jpeg'});if(up.error)throw up.error;g.cloud=1;dirty=true;}
+  const done=new Map();for(const p of g.people){const d=p.d;if(!d)continue;if(!d.id){d.id=gpNewId();dirty=true;}
+    if(!d.path&&d.blob){if(!done.has(d.id)){const dp=CS.uid+'/g/'+d.id+'.png';const up=await sb.storage.from('models').upload(dp,d.blob,{upsert:true,contentType:d.blob.type||'image/png'});if(up.error)throw up.error;done.set(d.id,dp);}d.path=done.get(d.id);dirty=true;}}
+  const {error}=await sb.from('group_photos').upsert({user_id:CS.uid,id:g.id,meta:gpMeta(g),path,deleted:false,updated_at:new Date(g.updatedAt||g.createdAt||Date.now()).toISOString()});if(error)throw error;
+  if(dirty){await gpTx('readwrite',s=>s.put(g)).catch(()=>{});const m=GP.list.find(x=>x.id===g.id);if(m&&m!==g){m.cloud=g.cloud;m.people.forEach((p,i)=>{if(p.d&&g.people[i]&&g.people[i].d){p.d.id=g.people[i].d.id;p.d.path=g.people[i].d.path;}});}}}
+async function gpSync(){if(!CS.uid||!sb)return;if(GS.busy){GS.again=true;return;}GS.busy=true;let changed=false;
+  try{for(const id of LS.get('gpdel',[])){const {data:row}=await sb.from('group_photos').select('meta,path').eq('id',id).maybeSingle();
+      const files=[CS.uid+'/g/'+id+'.jpg',...new Set(((row&&row.meta&&row.meta.people)||[]).map(p=>p.d&&p.d.path).filter(Boolean))];
+      await sb.storage.from('models').remove(files);const {error}=await sb.from('group_photos').upsert({user_id:CS.uid,id,meta:{},path:files[0],deleted:true,updated_at:new Date().toISOString()});
+      if(!error)LS.set('gpdel',LS.get('gpdel',[]).filter(x=>x!==id));}
+    const {data:rows,error}=await sb.from('group_photos').select('id,meta,path,deleted,updated_at');if(error)throw error;
+    const local=(await gpTx('readonly',st=>st.getAll()))||[],lm=new Map(local.map(r=>[r.id,r])),rm=new Map(rows.map(r=>[r.id,r]));
+    const dl=async path=>{const {data:b,error:e}=await sb.storage.from('models').download(path);return e?null:b;};
+    for(const r of rows){const l=lm.get(r.id),rt=Date.parse(r.updated_at);
+      if(r.deleted){if(l){await gpTx('readwrite',st=>st.delete(r.id));changed=true;}continue;}
+      const lt=l?(l.updatedAt||l.createdAt||0):0;
+      if(!l||rt>lt+1000){const blob=l?l.blob:await dl(r.path);if(!blob)continue;const have=new Map();(l?l.people:[]).forEach(p=>{if(p.d&&p.d.id&&p.d.blob)have.set(p.d.id,p.d.blob);});
+        const people=[];for(const p of (r.meta.people||[])){let d=null;if(p.d){let b=have.get(p.d.id);if(!b&&p.d.path){b=await dl(p.d.path);if(b)have.set(p.d.id,b);}if(b)d={id:p.d.id,name:p.d.name,path:p.d.path,blob:b};}people.push({q:p.q,size:p.size,y:p.y,d});}
+        await gpTx('readwrite',st=>st.put({id:r.id,name:r.meta.name||'Group photo',thumb:r.meta.thumb||'',keep:r.meta.keep!==false,createdAt:r.meta.createdAt||rt,found:r.meta.found||1,people,blob,cloud:1,updatedAt:rt}));changed=true;}
+      else if(lt>rt+1000)await gpPush(l);}
+    for(const l of local)if(!rm.has(l.id)&&!LS.get('gpdel',[]).includes(l.id))await gpPush(l);
+  }catch(e){console.warn('group sync',e);}
+  finally{GS.busy=false;if(changed&&gpStarted){const cur=GP.cur;await gpLoadAll();if(cur&&GP.list.some(g=>g.id===cur)){if(!GP.drag)gpOpen(cur);}else if(GP.list.length)gpOpen(GP.list[0].id);else{GP.cur=null;gpUI();}}if(GS.again){GS.again=false;gpSync();}}}
 const gpCur=()=>GP.list.find(g=>g.id===GP.cur)||null;
 function gpBox(cx,cy,w,h){return [{x:cx-w/2,y:cy},{x:cx+w/2,y:cy},{x:cx+w/2,y:cy+h},{x:cx-w/2,y:cy+h}];}
 async function gpDesign(p){if(!p.d||!p.d.blob)return null;const k=p.d.key||(p.d.key=p.d.name+':'+p.d.blob.size+':'+Math.random().toString(36).slice(2,7));
@@ -3280,7 +3309,7 @@ function gpUI(){const g=gpCur();$('#gp-empty').style.display=g?'none':'';$('#gp-
   if(GP.sel>=g.people.length)GP.sel=g.people.length-1;const p=g.people[GP.sel];$('#gp-edit').style.display='';$('#gp-who').textContent='Person '+(GP.sel+1);
   $('#gp-size').value=Math.round(p.size*100);$('#gp-y').value=Math.round(p.y*100);$('#gp-all').disabled=$('#gp-clear').disabled=!p.d;}
 async function gpSetDesign(file,all){const g=gpCur();if(!g||!g.people.length)return;try{await loadDesignFile(file);}catch(e){toast('Couldn\'t read that design.');return;}
-  const d={name:file.name||'design.png',blob:file};(all?g.people:[g.people[GP.sel]]).forEach(p=>p.d=d);await gpSave(g);gpUI();gpRender();}
+  const d={id:gpNewId(),name:file.name||'design.png',blob:file};(all?g.people:[g.people[GP.sel]]).forEach(p=>p.d=d);await gpSave(g);gpUI();gpRender();}
 /* pointer: pick, move, reshape */
 function gpPt(e){const cv=$('#gp-view'),r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,rw:r.width,rh:r.height};}
 function gpInside(q,pt){let c=false;for(let i=0,j=3;i<4;j=i++){const a=q[i],b=q[j];if((a.y>pt.y)!==(b.y>pt.y)&&pt.x<(b.x-a.x)*(pt.y-a.y)/(b.y-a.y)+a.x)c=!c;}return c;}
@@ -3309,12 +3338,12 @@ $('#gp-size').onchange=$('#gp-y').onchange=()=>{const g=gpCur();if(g)gpSave(g);}
 $('#gp-keep').onchange=e=>{const g=gpCur();if(!g)return;g.keep=e.target.checked;gpSave(g);gpRender();};
 $('#gp-rename').onclick=async()=>{const g=gpCur();if(!g)return;const n=prompt('Name this group photo',g.name);if(!n)return;g.name=n.trim().slice(0,60);await gpSave(g);gpUI();};
 $('#gp-del').onclick=async()=>{const g=gpCur();if(!g)return;if(!await confirmDlg('Delete “'+g.name+'”?','The group photo and its design choices are removed from this browser.'))return;
-  await gpTx('readwrite',s=>s.delete(g.id)).catch(()=>{});GP.list=GP.list.filter(x=>x.id!==g.id);GP.cur=null;gpUI();if(GP.list.length)gpOpen(GP.list[0].id);};
+  await gpTx('readwrite',s=>s.delete(g.id)).catch(()=>{});GP.list=GP.list.filter(x=>x.id!==g.id);if(CS.uid){const d=LS.get('gpdel',[]);d.push(g.id);LS.set('gpdel',d);gpSync();}GP.cur=null;gpUI();if(GP.list.length)gpOpen(GP.list[0].id);};
 $('#gp-dl').onclick=async()=>{const g=gpCur();if(!g||!GP.img)return;if(!g.people.some(p=>p.d)){toast('Pick a design for at least one person first.');return;}
   busy(true);try{const pack=makePack(GP.img,2400,null,true);let mask=null;if(g.keep!==false){try{mask=await gpMask(pack);}catch(e){}}
     const out=await gpCompose(pack,mask);const c=document.createElement('canvas');c.width=pack.w;c.height=pack.h;c.getContext('2d').putImageData(out,0,0);
     await saveFile(safeName(g.name)+'-group.jpg',await canvasBlob(c,'image/jpeg',.92));}catch(e){toast('Export failed.');}finally{busy(false);}};
-let gpStarted=false;async function gpStart(){if(gpStarted)return;gpStarted=true;await gpLoadAll();if(GP.list.length)gpOpen(GP.list[0].id);else gpUI();}
+let gpStarted=false;async function gpStart(){if(gpStarted)return;gpStarted=true;await gpLoadAll();if(GP.list.length)gpOpen(GP.list[0].id);else gpUI();gpSync();}
 function go(tab){if(tab==='group')setTimeout(gpStart,0);$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));$$('.tab').forEach(s=>s.classList.toggle('on',s.id==='tab-'+tab));if(tab==='blanks'){cfRenderPoses();if(!CF.ok)cfCheck();}
   if(tab==='studio'){scheduleRender();requestAnimationFrame(sizePanes);}}
 $$('nav button').forEach(b=>b.onclick=()=>{if(editMode&&b.dataset.tab!=='studio')cancelEdit();go(b.dataset.tab);});
