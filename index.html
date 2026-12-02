@@ -64,9 +64,8 @@ button.primary{background:var(--accent);border-color:var(--accent);color:var(--a
 button.primary:hover:not(:disabled){background:#ff8d4d;border-color:#ff8d4d}
 button.big{padding:11px 18px;font-size:14.5px}
 button.pill{border-radius:999px;padding:6px 13px}
+.fsel-row{gap:6px;flex-wrap:nowrap;align-items:flex-end;margin-bottom:8px}.fsel{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted);flex:1 1 0;min-width:0;max-width:160px}.fsel select{width:100%;min-width:0;padding:5px 4px;font-size:12.5px}
 .dir-sel{padding:3px 6px;font-size:12px;width:auto}
-.dir-grp{display:inline-flex;gap:4px;flex-wrap:nowrap}.dir-grp button.pill{white-space:nowrap;padding-left:9px!important;padding-right:9px!important}
-.dir-sep{width:1px;align-self:stretch;min-height:18px;background:var(--line);margin:0 2px}
 button.pill.on{background:color-mix(in srgb,var(--accent) 16%,var(--btn));color:#ffd3bb;border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
 button.ok{border-color:color-mix(in srgb,var(--ok) 60%,transparent);color:#86efac;background:color-mix(in srgb,var(--ok) 12%,var(--btn))}
 button:disabled{opacity:.45;cursor:not-allowed}
@@ -242,7 +241,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           <label id="turn-row" class="row" style="display:none;gap:8px;align-items:center" title="Turn the logo around the arm to match how the body is facing">Arm turn
             <input type="range" id="turn-in" min="-60" max="60" step="5" value="0" style="width:140px"><span id="turn-v" class="status">0°</span></label>
           <span class="status" id="tname"></span>
-          <select id="t-dir" class="dir-sel" title="Which way this model faces. Used by the Left / Straight / Right filters. Auto = what the studio detected."></select>
+          <select id="t-dir" class="dir-sel" title="Which way this model faces. Auto = what the studio detected. Behind makes it a back photo that takes the Back design."></select>
         </div>
         <div class="row" id="edit-actions" style="display:none;margin-top:8px;gap:6px;padding:8px;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:10px;background:color-mix(in srgb,var(--accent) 7%,transparent)">
           <button id="btn-save-area" class="primary" style="display:none">Save area</button>
@@ -255,21 +254,13 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
       </div>
       <div id="splitT" title="Drag to resize · double-click to reset"></div>
       <div class="card" id="mp-card">
-        <div class="row" style="justify-content:space-between;margin-bottom:8px">
-          <h2 style="margin:0">Model photos</h2>
-          <div class="row" id="kind-filter">
-            <button class="pill on" data-kind="all">All</button>
-            <button class="pill" data-kind="men">Men</button>
-            <button class="pill" data-kind="women">Women</button>
-            <span class="dir-sep"></span>
-            <span class="dir-grp"><button class="pill on" data-dir="all" title="Every direction">Any</button>
-            <button class="pill" data-dir="left" title="Which way the body is turned: toward the left or right edge of the photo">◀ Left</button>
-            <button class="pill" data-dir="straight" title="Facing the camera">Straight</button>
-            <button class="pill" data-dir="right" title="Which way the body is turned: toward the left or right edge of the photo">Right ▶</button></span>
-          </div>
+        <h2 style="margin:0 0 8px">Model photos</h2>
+        <div class="row fsel-row" id="kind-filter">
+          <label class="fsel">Gender<select id="f-gender"><option value="all">All</option><option value="men">Men</option><option value="women">Women</option></select></label>
+          <label class="fsel" title="Which way the model faces. Left / Right = turned toward that edge of the photo.">Angle<select id="f-angle"><option value="all">Any</option><option value="straight">Straight</option><option value="left">Angle left</option><option value="right">Angle right</option><option value="behind">Behind</option></select></label>
+          <label class="fsel">View<select id="f-view"><option value="strip">Strip</option><option value="grid">Grid preview</option></select></label>
         </div>
-        <div class="row" style="justify-content:space-between;margin-bottom:8px">
-          <div class="row"><button class="pill on" id="v-strip">Strip</button><button class="pill" id="v-grid">Grid preview</button></div>
+        <div class="row" style="justify-content:flex-end;margin-bottom:8px">
           <div class="row small" id="sel-ctl" style="display:none"><button class="pill" id="sel-all">Select all</button><button class="pill" id="sel-none">Select none</button></div>
         </div>
         <div class="thumbs" id="thumbs"></div>
@@ -297,6 +288,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           <button data-slot="front" class="on"><span class="dot"></span>Front</button>
           <button data-slot="left"><span class="dot"></span>Left sleeve</button>
           <button data-slot="right"><span class="dot"></span>Right sleeve</button>
+          <button data-slot="back" title="Printed on the back. Shows on Behind photos."><span class="dot"></span>Back</button>
         </div>
         <div class="dlist" id="dlist"></div>
         <div class="row" style="margin:6px 0"><button class="small" id="btn-lib">Open design library</button></div>
@@ -416,14 +408,14 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
 <section class="tab" id="tab-templates">
   <div class="card">
     <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">Your model photos</h2><button class="primary" id="tl-upload">+ Upload model photos</button></div>
-    <div class="row" id="mp-filter" style="gap:6px;margin-bottom:10px"><button class="pill on" data-mf="all">All</button><button class="pill" data-mf="men">Men</button><button class="pill" data-mf="women">Women</button><button class="pill" data-mf="hidden">Hidden<span id="mp-hid-n" class="muted"></span></button><span class="dir-sep"></span><span class="dir-grp"><button class="pill on" data-mdir="all" title="Every direction">Any</button><button class="pill" data-mdir="left" title="Which way the body is turned: toward the left or right edge of the photo">◀ Left</button><button class="pill" data-mdir="straight" title="Facing the camera">Straight</button><button class="pill" data-mdir="right" title="Which way the body is turned: toward the left or right edge of the photo">Right ▶</button></span></div>
+    <div class="row fsel-row" id="mp-filter" style="margin-bottom:10px"><label class="fsel">Gender<select id="mf-gender"><option value="all">All</option><option value="men">Men</option><option value="women">Women</option></select></label><label class="fsel" title="Which way the model faces. Left / Right = turned toward that edge of the photo.">Angle<select id="mf-angle"><option value="all">Any</option><option value="straight">Straight</option><option value="left">Angle left</option><option value="right">Angle right</option><option value="behind">Behind</option></select></label><button class="pill" id="mf-hidden" style="align-self:flex-end">Hidden<span id="mp-hid-n" class="muted"></span></button></div>
     <p class="small muted" id="mp-hid-note" style="display:none;margin:0 0 10px">Hidden photos stay out of the studio and exports. Nothing here is deleted. Restore any you want back.</p>
     <div id="mp-up" style="display:none;margin:0 0 10px;padding:10px;border:1px solid var(--line,#333);border-radius:10px">
       <div class="small" style="margin-bottom:8px">Upload model photos <span class="muted">(plain blank shirt, chest visible, JPG/PNG/WebP; you can pick several)</span></div>
       <label class="file" style="margin-bottom:8px"><input type="file" id="mp-up-file" accept="image/png,image/jpeg,image/webp" multiple><strong id="mp-up-label">Choose photos</strong></label>
       <div class="row small" style="gap:8px;flex-wrap:wrap;align-items:center">
         <select id="mp-up-sex"><option value="women">Woman</option><option value="men">Man</option></select>
-        <select id="mp-up-facing"><option value="">Facing the camera</option><option value="right">Turned right</option><option value="left">Turned left</option></select>
+        <select id="mp-up-facing"><option value="">Facing the camera</option><option value="right">Turned right</option><option value="left">Turned left</option><option value="behind">From behind</option></select>
         <span style="flex:1"></span><button class="small" id="mp-up-close">Close</button><button class="small primary" id="mp-up-go" disabled>Upload</button>
       </div>
     </div>
@@ -474,14 +466,14 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
   <div class="card" id="cf-card">
     <div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px">
       <div><h2 style="margin:0 0 4px">Make blank models</h2>
-      <p class="small muted" style="margin:0">ComfyUI on your PC makes each new model as a pair of photos, turned both ways, with print areas already set. Nothing leaves your computer.</p></div>
+      <p class="small muted" style="margin:0">ComfyUI on your PC makes new blank models at the angles you pick, with print areas already set. Nothing leaves your computer.</p></div>
       <div class="row small" style="gap:8px;align-items:center;flex:0 1 auto;min-width:0;flex-wrap:nowrap"><span id="cf-st" class="status" style="min-width:0">Not connected</span><button class="small" id="cf-check">Connect</button></div>
     </div>
 
     <div class="sec">1 · Who to make</div>
-    <div class="row small" style="gap:6px;margin-bottom:8px"><button class="small" data-pf="all">Everyone</button><button class="small" data-pf="men">Men</button><button class="small" data-pf="women">Women</button><button class="small" id="cf-none">Clear</button><span class="muted" id="cf-n" style="margin-left:auto"></span></div>
-    <div class="grid" id="cf-poses" style="grid-template-columns:repeat(auto-fill,minmax(96px,120px));max-height:300px;overflow:auto"></div>
-    <p class="small muted" style="margin:6px 0 0">Each pick is a starting stance. The model, face and scene are new every time.</p>
+    <div class="row small" style="gap:6px;margin-bottom:8px"><button class="pill" data-cg="men">Men</button><button class="pill" data-cg="women">Women</button><span class="muted" id="cf-n" style="margin-left:auto"></span></div>
+    <div class="grid" id="cf-poses" style="grid-template-columns:repeat(auto-fill,minmax(110px,150px))"></div>
+    <p class="small muted" style="margin:6px 0 0">Each angle you pick makes one photo. Angles made together share the same model and scene. The face and scene are new every set.</p>
 
     <div class="sec">2 · Look</div>
     <div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">
@@ -499,7 +491,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
 
     <div class="sec">3 · Make them</div>
     <div class="row small" style="gap:10px;align-items:center;flex-wrap:wrap">
-      <label class="row small" style="gap:6px" title="How many new models to make from each pick. Each one is a pair of photos.">Models per pick <select id="cf-per" style="width:auto"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+      <label class="row small" style="gap:6px" title="How many different models to make for each gender. Each one gets every angle you picked.">Models each <select id="cf-per" style="width:auto"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
       <label class="row small" style="gap:6px" title="After the photos are made, ComfyUI repaints the shirt in your core colors (your Printify listing's colors if you've loaded one). About 30 seconds per color per photo, in the background."><input type="checkbox" id="cf-colors"> Also make AI shirt colors (about 30 s per color per photo)</label>
       <div class="row small" style="gap:8px;display:none"><span id="cf-colq" class="muted"></span><button class="small" id="cf-colstop">Stop colors</button></div>
     </div>
@@ -566,13 +558,16 @@ var CQ=window.CQ={list:[],run:false,cur:null,done:0,fail:0,err:'',cancel:false,p
 let templates=[],poseTemplates=[]; let curId=null; let kindFilter='all',dirFilter='all';
 const imgCache=new Map(), packCache=new Map(), localImgs=new Map(), colorPacks=new Map(), maskImgs=new Map();
 let design=null; // active slot's design
-const designs={front:null,left:null,right:null};
-const SLOT_NAMES={front:'Front',left:'Left sleeve',right:'Right sleeve'};
+const designs={front:null,left:null,right:null,back:null};
+const SLOT_NAMES={front:'Front',left:'Left sleeve',right:'Right sleeve',back:'Back'};
 const HEM_IN=1;
-const PL={front:{size:.85,y:.1,x:0,wrap:.35,inches:10,top:1.25,curve:0,rot:0},left:{size:.95,y:.5,x:0,wrap:.7,inches:3,hem:HEM_IN,curve:0,rot:0},right:{size:.95,y:.5,x:0,wrap:.7,inches:3,hem:HEM_IN,curve:0,rot:0}};
+const PL={front:{size:.85,y:.1,x:0,wrap:.35,inches:10,top:1.25,curve:0,rot:0},left:{size:.95,y:.5,x:0,wrap:.7,inches:3,hem:HEM_IN,curve:0,rot:0},right:{size:.95,y:.5,x:0,wrap:.7,inches:3,hem:HEM_IN,curve:0,rot:0},back:{size:.85,y:.1,x:0,wrap:.25,inches:11,top:3,curve:0,rot:0}};
 let curArc=0;
 let slot='front', verSeq=0;
 const viewOf=t=>t&&t.view||'front';
+// side photo = the old left/right sleeve shots. A back photo ('back') is a flat, front-like print on the back of the shirt.
+const isSide=t=>{const v=viewOf(t);return v==='left'||v==='right';};
+const SLV=s=>s==='left'||s==='right', CHEST=s=>s==='front'||s==='back';
 function bindSlot(v){slot=v;design=designs[v];delete P.cx;delete P.top;delete P.hem;Object.assign(P,PL[v]);}
 function withSlot(v,fn,t){const ps=slot,snap={...P};bindSlot(v);if(t)Object.assign(P,ovOf(t,v));try{return fn();}finally{bindSlot(ps);for(const k of Object.keys(P))if(!(k in snap))delete P[k];Object.assign(P,snap);}}
 function setSlot(v){
@@ -642,7 +637,7 @@ async function maskImage(t){if(maskImgs.has(t.id))return maskImgs.get(t.id);let 
 // photos with no AI colour yet: colour fill, but only inside the person's outline and between the collar and the hips (keeps it off dark backgrounds, beards, hair and jeans)
 async function poseShirtMask(t){try{const img=await tplImage(t);const [w,h]=fitSize(img.naturalWidth,img.naturalHeight,900);const c=drawScaled(img,w,h);
     const r=await (await loadPose()).run(c);if(!r||!r.poseLandmarks)return null;const seg=r.segmentationMask?maskFrom(r.segmentationMask,'seg'):null;const lm=r.poseLandmarks;
-    const shY=(lm[11].y+lm[12].y)/2,hipY=(lm[23].y+lm[24].y)/2,side=t.view&&t.view!=='front',noseY=(lm[0].visibility||0)>.5&&lm[0].y<shY-.03?lm[0].y:shY-.2;
+    const shY=(lm[11].y+lm[12].y)/2,hipY=(lm[23].y+lm[24].y)/2,side=isSide(t),noseY=(lm[0].visibility||0)>.5&&lm[0].y<shY-.03?lm[0].y:shY-.2;
     const top=Math.max(0,(shY-(shY-noseY)*(side?.25:.3))*h),bot=Math.min(h,(hipY+(side?.04:.02))*h),botX=(hipY-.03)*h;
     const data=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data,m=maskFromFill(data,w,h,t);
     const o=document.createElement('canvas');o.width=w;o.height=h;const x=o.getContext('2d'),id=x.createImageData(w,h);
@@ -673,7 +668,7 @@ function maskFromFill(data,w,h,t){ // photos without a stored mask: grow the shi
   const m=new Uint8Array(w*h);if(!seeds.length)return m;
   const [sx,sy]=seeds[0];const j0=(sy*w+sx)*4,R=data[j0],G=data[j0+1],B=data[j0+2];
   let acc=[0,0,0,0];for(let y=-6;y<=6;y++)for(let x=-6;x<=6;x++){const j=((sy+y)*w+sx+x)*4;acc[0]+=data[j];acc[1]+=data[j+1];acc[2]+=data[j+2];acc[3]++;}
-  const r0=acc[0]/acc[3],g0=acc[1]/acc[3],b0=acc[2]/acc[3],tol=60,ymax=t.view&&t.view!=='front'?h:Math.min(h,Math.round(Math.max(...t.quad.map(p=>p.y))*h+seeds[0][2]*.75));
+  const r0=acc[0]/acc[3],g0=acc[1]/acc[3],b0=acc[2]/acc[3],tol=60,ymax=isSide(t)?h:Math.min(h,Math.round(Math.max(...t.quad.map(p=>p.y))*h+seeds[0][2]*.75));
   const st=[];for(const [x,y] of seeds)st.push(y*w+x);
   while(st.length){const i=st.pop();if(m[i])continue;const x=i%w,y=(i/w)|0;if(y>ymax)continue;const j=i*4;
     if(Math.abs(data[j]-r0)+Math.abs(data[j+1]-g0)+Math.abs(data[j+2]-b0)>tol)continue;m[i]=1;
@@ -744,7 +739,7 @@ function composite(pack,quadN,ctx,arcIn,outIn,areaIn,sm){curArc=arcIn||0;
   if(TS.on&&areaIn){fw=(P.inches/areaIn)/(design.artFrac||1);fh=fw*A/D;if(!(sm&&sm.side)||sm.own){if(fh>1){fw/=fh;fh=1;}if(fw>1){fh/=fw;fw=1;}}}
   let u0=(1-fw)/2*(1+P.x); let v0=(1-fh)*P.y;
   if(TS.on&&areaIn&&typeof P.cx==='number')u0=0.5+P.cx/areaIn-fw/2;
-  if(TS.on&&areaIn&&slot==='front'&&typeof P.top==='number'){const ppi=((topW+botW)/2)/areaIn,ah=(lH+rH)/2;v0=((P.top+AREA_TOP_SHIFT)*ppi)/ah;}
+  if(TS.on&&areaIn&&CHEST(slot)&&typeof P.top==='number'){const ppi=((topW+botW)/2)/areaIn,ah=(lH+rH)/2;v0=((P.top+AREA_TOP_SHIFT)*ppi)/ah;}
   const WP=warpGrid(P.warp),WN=WP?Math.round(Math.sqrt(WP.length)):0, bb=[1e9,1e9,-1e9,-1e9];
   const tw=Math.max(2,Math.round((topW+botW)/2*fw*1.2)), th=Math.max(2,Math.round((lH+rH)/2*fh*1.2));
   const ds=designSampled(tw,th), pm=ds.pm, dw=ds.w, dh=ds.h;
@@ -883,9 +878,9 @@ const TS={on:false,units:'px'};
 const AREA_TOP_SHIFT=0.5; // inches: Printify's print area starts this far below the studio's front area top
 const toU=v=>TS.units==='px'?Math.round(v*300):+v.toFixed(2), fromU=v=>TS.units==='px'?v/300:v;
 function areaOf(t,s){if(!t)return null;if(s===viewOf(t))return t.quad;return t.sleeves&&t.sleeves[s]?t.sleeves[s].quad:null;}
-function turnDefault(t,s){if(s==='front'&&viewOf(t)!=='front')return 90+(typeof t.turn==='number'?t.turn:0);if(viewOf(t)==='front'){const sl=t.sleeves&&t.sleeves[s];return sl&&typeof sl.turn==='number'?sl.turn:90;}return typeof t.turn==='number'?t.turn:0;}
+function turnDefault(t,s){if(s==='front'&&isSide(t))return 90+(typeof t.turn==='number'?t.turn:0);if(viewOf(t)==='front'){const sl=t.sleeves&&t.sleeves[s];return sl&&typeof sl.turn==='number'?sl.turn:90;}return typeof t.turn==='number'?t.turn:0;}
 function turnOf(t,s){const o=LS.get('turns',{})[t.id+':'+s];return typeof o==='number'?o:turnDefault(t,s);}
-function areaInches(t,s){if(t.scene)return s==='front'?(t.areaIn||14):3.1;if(s==='front'&&viewOf(t)!=='front'){layersOf(t);if(t._sfOwn&&PL.front.inches>0)return PL.front.inches/(designs.front&&designs.front.artFrac||1);return t._sfIn||(turnedOn(t)&&t.turnAreaIn?t.turnAreaIn:t.chestAreaIn)||14;}if(s==='front')return t.areaIn||(t.group==='women'?13:14);return 3.1;}
+function areaInches(t,s){if(t.scene)return CHEST(s)?(t.areaIn||14):3.1;if(s==='front'&&isSide(t)){layersOf(t);if(t._sfOwn&&PL.front.inches>0)return PL.front.inches/(designs.front&&designs.front.artFrac||1);return t._sfIn||(turnedOn(t)&&t.turnAreaIn?t.turnAreaIn:t.chestAreaIn)||14;}if(CHEST(s))return t.areaIn||((t.group||t.sex)==='women'?12:14);return 3.1;}
 // side photos show only the sleeve unless you switch the front design on for that photo (a strict profile hides almost all of a chest print)
 function sideFrontOn(t){return !!LS.get('sidefront',{})[t.id]||!!LS.get('turned',{})[t.id];}
 // how wide the sleeve band is in real inches, used to size the front design on side photos. AI women's tees are a fitted cut with a narrower sleeve
@@ -905,6 +900,7 @@ function sideFrontArea(t){const auto=turnedOn(t)?turnedQuad(t):t.chestQ;const ow
   const A=t._asp||.8,wd=q=>Math.hypot((q[1].x-q[0].x)*A,q[1].y-q[0].y),xs=(t.quad||[]).map(p=>p.x*A),qw=xs.length?Math.max(...xs)-Math.min(...xs):0;
   return {q:own,areaIn:qw>0?wd(own)/(qw/sideSleeveIn(t)):(auto?(turnedOn(t)?t.turnAreaIn:t.chestAreaIn):14)};}
 function layersOf(t){const v=viewOf(t);
+  if(v==='back')return [['back',t.quad,t.arc||0]];
   if(v!=='front'){const f=sideFrontOn(t)?sideFrontArea(t):null;if(f){t._sfIn=f.areaIn;return [['front',f.q,0],[v,t.quad,t.arc]];}return [[v,t.quad,t.arc]];}
   const L=[['front',t.quad,t.arc]];for(const s of ['left','right']){if(t._farHide&&t._farHide[s]&&!isManual(t,s))continue;const q=areaOf(t,s);if(q)L.push([s,q,.12]);}return L;}
 function defaultSleeveQuad(s){return s==='right'?[{x:.17,y:.4},{x:.27,y:.4},{x:.27,y:.45},{x:.17,y:.45}]:[{x:.73,y:.4},{x:.83,y:.4},{x:.83,y:.45},{x:.73,y:.45}];}
@@ -984,7 +980,7 @@ function maskBack(out,snap,mk,pack){const o=out.data,{w,h}=pack,f=(x,y)=>mk.at(x
 function renderTo(pack,t,ctx,edit){
   const out=new ImageData(new Uint8ClampedArray(pack.data),pack.w,pack.h);
   const L=layersOf(t).slice(); if(edit&&!L.some(l=>l[0]===edit.slot))L.push([edit.slot,edit.quad,.12]);
-  for(const [s,q,arc] of L){const qq=edit&&edit.slot===s?edit.quad:q;if(!qq||!designs[s])continue;curFlat=!!t.scene;const TRN=s==='front'&&viewOf(t)!=='front'&&turnedOn(t);CAPTURN=TRN;const DRW=drawnOn(t,s)||!!(edit&&edit.slot===s);GUARD=!DRW&&viewOf(t)==='front'&&!!t._facing&&(s==='front'||s===t._facing)&&!(!occOff(t)&&occBrush(t)); /* old colour check that keeps ink on the shirt: skipped once the photo has hide-outside-shirt or brush work, because it also cut the print where light catches a black shirt */const MKT=TRN?sideMasks.get(t.id):null,SNAP=MKT?new Uint8ClampedArray(out.data):null;curTurn=TRN?(viewOf(t)==='left'?-1:1)*TURN_RAD:s==='front'&&!(edit&&edit.slot==='front')&&typeof t.chestTurn==='number'?t.chestTurn:0;withSlot(s,()=>composite(pack,qq,ctx,arc,out,areaInches(t,s),s==='front'?(TRN?null:viewOf(t)!=='front'&&t.chestQ?{front:true,side:true,own:!!t._sfOwn,women:t.group==='women'||t.sex==='women',mask:sideMasks.get(t.id)||null,dS:viewOf(t)==='left'?-1:1,turn:turnOf(t,'front'),clip:t.chestClip?{x:t.chestClip.x*pack.w,y:t.chestClip.y*pack.h,d:viewOf(t)==='left'?-1:1}:null}:null):(DRW?{front:false,noHem:true,fmask:null,turn:(edit&&edit.slot===s&&typeof edit.turn==='number'?edit.turn:turnOf(t,s))-turnDefault(t,s)}:{front:viewOf(t)==='front'&&t._facing!==s,noHem:viewOf(t)==='front'&&t._facing===s,fmask:viewOf(t)==='front'&&!(t._facing===s&&!t._maskExact)?fitMasks.get(t.id)||null:null,turn:(edit&&edit.slot===s&&typeof edit.turn==='number'?edit.turn:turnOf(t,s))})),t);if(MKT)maskBack(out,SNAP,MKT,pack);}
+  for(const [s,q,arc] of L){const qq=edit&&edit.slot===s?edit.quad:q;if(!qq||!designs[s])continue;curFlat=!!t.scene;const TRN=s==='front'&&isSide(t)&&turnedOn(t);CAPTURN=TRN;const DRW=drawnOn(t,s)||!!(edit&&edit.slot===s);GUARD=!DRW&&viewOf(t)==='front'&&!!t._facing&&(s==='front'||s===t._facing)&&!(!occOff(t)&&occBrush(t)); /* old colour check that keeps ink on the shirt: skipped once the photo has hide-outside-shirt or brush work, because it also cut the print where light catches a black shirt */const MKT=TRN?sideMasks.get(t.id):null,SNAP=MKT?new Uint8ClampedArray(out.data):null;curTurn=TRN?(viewOf(t)==='left'?-1:1)*TURN_RAD:s==='front'&&!(edit&&edit.slot==='front')&&typeof t.chestTurn==='number'?t.chestTurn:0;withSlot(s,()=>composite(pack,qq,ctx,arc,out,areaInches(t,s),s==='back'?null:s==='front'?(TRN?null:isSide(t)&&t.chestQ?{front:true,side:true,own:!!t._sfOwn,women:t.group==='women'||t.sex==='women',mask:sideMasks.get(t.id)||null,dS:viewOf(t)==='left'?-1:1,turn:turnOf(t,'front'),clip:t.chestClip?{x:t.chestClip.x*pack.w,y:t.chestClip.y*pack.h,d:viewOf(t)==='left'?-1:1}:null}:null):(DRW?{front:false,noHem:true,fmask:null,turn:(edit&&edit.slot===s&&typeof edit.turn==='number'?edit.turn:turnOf(t,s))-turnDefault(t,s)}:{front:viewOf(t)==='front'&&t._facing!==s,noHem:viewOf(t)==='front'&&t._facing===s,fmask:viewOf(t)==='front'&&!(t._facing===s&&!t._maskExact)?fitMasks.get(t.id)||null:null,turn:(edit&&edit.slot===s&&typeof edit.turn==='number'?edit.turn:turnOf(t,s))})),t);if(MKT)maskBack(out,SNAP,MKT,pack);}
   occApply(t,pack,out);
   ctx.putImageData(out,0,0);
 }
@@ -1308,7 +1304,8 @@ async function ensureFit(t){
             t.areaIn=(t.sex||t.group)==='men'?14:12;
             // turn: the full body turn (~30°) wrapped the print round the chest and you were cancelling it with Turn (-31..+29) and Wrap 0 on every photo; a gentle one reads right
             const bt=bodyTurn(t);t.chestTurn=(bt<0?-1:1)*Math.min(Math.abs(bt),.15);}else{const pq=poseChestQuad(lm);if(pq)t.quad=pq;}} /* photos you already set up keep their old area, so your saved adjustments still land where you put them */}}
-      if(viewOf(t)==='front'){FIT_MASK=fm;let c;try{c=fitChest(t,p);}finally{FIT_MASK=null;}
+      if(viewOf(t)==='back'){r={back:await fitBack(t,p)};}
+      else if(viewOf(t)==='front'){FIT_MASK=fm;let c;try{c=fitChest(t,p);}finally{FIT_MASK=null;}
         if(c&&c.ok&&!isManual(t,'front')&&!t._turnLay){ // anchor the chest print to the neckline (turned photos use their measured layout instead)
           let q=t.quad.map(v=>({...v}));const qx=q.map(v=>v.x),qy=q.map(v=>v.y);
           if(!t.builtin){const nw=c.tw*.92,cx0=(Math.min(...qx)+Math.max(...qx))/2,ty=Math.min(...qy),hw=nw*p.w/p.h;q=[{x:cx0-nw/2,y:ty},{x:cx0+nw/2,y:ty},{x:cx0+nw/2,y:ty+hw},{x:cx0-nw/2,y:ty+hw}];}
@@ -1339,7 +1336,9 @@ async function ensureFit(t){
       fitRes.set(t.id,r);}
     else if(viewOf(t)==='front'&&r.quad&&!isManual(t,'front')){t.quad=r.quad;t.chestTurn=r.chestTurn;}
     t.fit={};t._farHide=r.farHide||t.farHide||null;t._facing=r.facing||t.facing||null;
-    if(viewOf(t)==='front'){
+    if(viewOf(t)==='back'){const f=r.back||{};const man=isManual(t,'back');t.fit.back=man?'manual':f.conf||'low';
+      if(!man&&f.quad){t.quad=f.quad;if(f.areaIn&&!t.builtin)t.areaIn=f.areaIn;}t.sleeves={};}
+    else if(viewOf(t)==='front'){
       if(!t.builtin&&r.areaIn)t.areaIn=r.areaIn;
       t.sleeves=t.sleeves||{};
       for(const s of ['left','right']){const f=r.sleeves&&r.sleeves[s];const seed=t.seedSleeves&&t.seedSleeves[s];if(!f&&!seed)continue;
@@ -1355,6 +1354,20 @@ async function ensureFit(t){
     if(!t.builtin&&viewOf(t)==='front'&&!(t.manual&&t.manual.front)&&(isApproved(t)||Object.keys(ovAll()).some(k=>k===t.id+':front'||k.startsWith(t.id+':front:'))))freezeAreas(t);
   }catch(e){console.warn('fit failed',t.id,e);}
 }
+/* back photos: the print sits between the shoulder blades, its top at the back of the collar.
+   Body detection still finds the shoulders and hips from behind; the shirt outline (when it loads) finds the collar and the centre of the back. */
+async function fitBack(t,p){const A=p.w/p.h,men=(t.sex||t.group)==='men',areaIn=men?14:12;
+  let lm=null;try{const pr=await poseOf(t);lm=pr&&pr.poseLandmarks;}catch(e){}
+  let mk=null;try{const mi=await maskImage(t);mk=mi?canvasSampler(mi):null;}catch(e){}
+  const box=(cx,top,W)=>{const H=W*A*1.25;return [{x:cx-W/2,y:top},{x:cx+W/2,y:top},{x:cx+W/2,y:top+H},{x:cx-W/2,y:top+H}].map(v=>({x:+v.x.toFixed(4),y:+v.y.toFixed(4)}));};
+  if(!lm||(lm[11].visibility||1)<.3||(lm[12].visibility||1)<.3)return {quad:box(.5,.3,.3),conf:'low',areaIn};
+  const sx0=Math.min(lm[11].x,lm[12].x),sx1=Math.max(lm[11].x,lm[12].x),sw=sx1-sx0,shY=(lm[11].y+lm[12].y)/2,hipY=(lm[23].y+lm[24].y)/2,torso=Math.max(.05,hipY-shY);
+  let cx=(sx0+sx1)/2,top=shY-torso*.06;
+  if(mk){ // collar: walk up the centre line until the shirt ends; centre: middle of the shirt across the shoulder blades
+    let y=shY;const cx0=cx;for(let k=0;k<80;k++){const yy=shY-k*.002;if(mk(cx0,yy))y=yy;else if(yy<shY-torso*.25)break;}if(y<shY)top=y+torso*.02;
+    const ry=shY+torso*.3;let l=null,r=null;for(let x=cx0;x>cx0-sw;x-=.002){if(mk(x,ry))l=x;else if(l!==null)break;}for(let x=cx0;x<cx0+sw;x+=.002){if(mk(x,ry))r=x;else if(r!==null)break;}
+    if(l!==null&&r!==null&&r-l>sw*.5&&Math.abs((l+r)/2-cx0)<sw*.2)cx=(l+r)/2;}
+  return {quad:box(cx,top,sw*.82),conf:'ok',areaIn};}
 async function ensureFitAll(list){for(const t of list)await ensureFit(t);}
 
 /* ---------- templates: storage ---------- */
@@ -1388,10 +1401,10 @@ function defaultQuad(kind){
 const curT=()=>templates.find(t=>t.id===curId)||null;
 /* which way a photo's body is turned: 'left' / 'right' (toward that edge of the photo), 'straight' (facing the camera), or null (old side views).
    Saved facing first, then the one found when the photo was fitted, then the generator's name ("turned left"). */
-function faceDir(t){return t.dirOv||autoDir(t);}
+function faceDir(t){if(viewOf(t)==='back')return 'behind';return t.dirOv||autoDir(t);}
 function autoDir(t){const f=t.facing||t._facing;if(f==='left'||f==='right')return f;const m=/turned (left|right)/i.exec(t.name||'');if(m)return m[1].toLowerCase();return viewOf(t)==='front'?'straight':null;}
 function dirMatch(t,d){return d==='all'||faceDir(t)===d;}
-function shown(){return templates.filter(t=>dirMatch(t,dirFilter)).filter(t=>kindFilter==='all'||(kindFilter==='mine'?!t.builtin:kindFilter==='sleeves'?viewOf(t)!=='front':kindFilter==='hoodie'?t.kind==='hoodie':(t.group===kindFilter||t.sex===kindFilter)));}
+function shown(){return templates.filter(t=>dirMatch(t,dirFilter)).filter(t=>kindFilter==='all'||(kindFilter==='mine'?!t.builtin:kindFilter==='sleeves'?isSide(t):kindFilter==='hoodie'?t.kind==='hoodie':(t.group===kindFilter||t.sex===kindFilter)));}
 function setStoreStatus(msg){$('#store-status').textContent=msg;}
 let builtins=[];
 async function initStore(){
@@ -1401,7 +1414,7 @@ async function initStore(){
   if(!idb){memoryMode=true;setStoreStatus(IDB_LOCKED?'Your saved photos are locked by another Mockup Studio tab or window. Close the others, then refresh this page.':'This browser won\'t save photos you add. They\'ll disappear when you close the page.');}
   await reload();
 }
-let memMine=[],hiddenTpls=[],mpFilter='all',mpDir='all';
+let memMine=[],hiddenTpls=[],mpFilter='all',mpDir='all',mpHid=false;
 async function reload(){
   const quads=LS.get('quads',{}), names=LS.get('names',{}), hidden=LS.get('hidden',[]);
   const bAll=builtins.map((t,i)=>{const sl={...(t.sleeves||{})};for(const k of ['left','right'])if(quads[t.id+':'+k])sl[k]={quad:quads[t.id+':'+k]};
@@ -1409,10 +1422,10 @@ async function reload(){
   let mine=[];
   if(idb){try{mine=(await idbTx('readonly',st=>st.getAll()))||[];}catch(e){mine=[];}}
   for(const m of mine){if(!localImgs.has(m.id))localImgs.set(m.id,URL.createObjectURL(m.blob));}
-  const own=memoryMode?memMine:mine.map(m=>({arc:m.view&&m.view!=='front'?.2:0,id:m.id,name:m.name,kind:m.kind,view:m.view||'front',scene:m.scene||null,sex:m.sex||null,setId:m.setId||null,seedSleeves:m.seedSleeves||null,pose:m.pose||null,facing:m.facing||null,dirOv:m.dirOv||null,areaIn:m.areaIn||undefined,chestTurn:typeof m.chestTurn==='number'?m.chestTurn:undefined,farHide:m.farHide||null,group:'mine',quad:m.quad,sleeves:m.sleeves||{},manual:m.manual||{},body:m.body||null,createdAt:m.createdAt}));
+  const own=memoryMode?memMine:mine.map(m=>({arc:m.view==='left'||m.view==='right'?.2:0,id:m.id,name:m.name,kind:m.kind,view:m.view||'front',scene:m.scene||null,sex:m.sex||null,setId:m.setId||null,seedSleeves:m.seedSleeves||null,pose:m.pose||null,facing:m.facing||null,dirOv:m.dirOv||null,areaIn:m.areaIn||undefined,chestTurn:typeof m.chestTurn==='number'?m.chestTurn:undefined,farHide:m.farHide||null,group:'mine',quad:m.quad,sleeves:m.sleeves||{},manual:m.manual||{},body:m.body||null,createdAt:m.createdAt}));
   // hidden built-ins leave the studio but stay available as poses for generating new models
   // the old built-in side views (left/right sleeve shots) start hidden; restoring one adds it to 'unhid'
-  const unhid=LS.get('unhid',[]),isHid=t=>hidden.includes(t.id)||((t.view||'front')!=='front'&&!unhid.includes(t.id));
+  const unhid=LS.get('unhid',[]),isHid=t=>hidden.includes(t.id)||(isSide(t)&&!unhid.includes(t.id));
   const ownS=own.sort((x,y)=>x.createdAt-y.createdAt),hidU=t=>hidden.includes(t.id);
   poseTemplates=bAll;hiddenTpls=[...bAll.filter(isHid),...ownS.filter(hidU)];const b=bAll.filter(t=>!isHid(t));
   templates=[...b,...ownS.filter(t=>!hidU(t))];
@@ -1426,7 +1439,7 @@ async function addTemplate(file,name,kind,view,extra){
   const c=drawScaled(img,w,h);const blob=await canvasBlob(c,'image/jpeg',.92);
   const id='u'+Date.now();
   const scene=['flat','hanger','folded'].includes(view)?view:null;if(scene)view='front';
-  const rec={id,name:name||file.name.replace(/\.[^.]+$/,''),kind,view:view||'front',scene,quad:view&&view!=='front'?[{x:.4,y:.35},{x:.55,y:.35},{x:.55,y:.47},{x:.4,y:.47}]:defaultQuad(kind),createdAt:Date.now()};
+  const rec={id,name:name||file.name.replace(/\.[^.]+$/,''),kind,view:view||'front',scene,quad:view&&view!=='front'&&view!=='back'?[{x:.4,y:.35},{x:.55,y:.35},{x:.55,y:.47},{x:.4,y:.47}]:defaultQuad(kind),createdAt:Date.now()};
   if(extra)Object.assign(rec,extra);
   localImgs.set(id,URL.createObjectURL(blob));
   if(rec.view==='front'&&!scene){try{toast('Reading the body position…');rec.body=await detectBody(c);}catch(e){rec.body=null;}}
@@ -1462,17 +1475,26 @@ async function renameTemplate(t,name){
   renderThumbs();
 }
 // manual direction for the filters only (print areas still follow the detected turn)
-const DIR_LAB={left:'Left',straight:'Straight',right:'Right'};
-async function setDirOv(t,v){v=v||null;t.dirOv=v;
+const DIR_LAB={left:'Angle left',straight:'Straight',right:'Angle right',behind:'Behind'};
+// per-photo angle. Straight / Left / Right only change the filters (print areas follow the detected turn).
+// Behind turns the photo into a back photo (gets the Back design and a back print area); switching away turns it back into a front photo.
+async function setDirOv(t,v){v=v||null;const wasBack=viewOf(t)==='back',toBack=v==='behind';
+  if(toBack&&t.builtin){toast('Built-in photos are front photos.');return;}
+  const patch={};
+  if(toBack!==wasBack){t.view=toBack?'back':'front';patch.view=t.view;fitRes.delete(t.id);t._fitted=false;t.sleeves=toBack?{}:(t.sleeves||{});patch.sleeves=t.sleeves;
+    if(t.manual){const m={...t.manual};delete m.front;delete m.back;t.manual=m;patch.manual=m;}}
+  t.dirOv=toBack?null:v;patch.dirOv=t.dirOv;
   if(t.builtin){const o=LS.get('dirOv',{});if(v)o[t.id]=v;else delete o[t.id];LS.set('dirOv',o);}
-  else if(!memoryMode)await tplPatch(t.id,{dirOv:v});
-  else{const m=memMine.find(x=>x.id===t.id);if(m)m.dirOv=v;}}
-function fillDirSel(sel,t){sel.textContent='';const a=autoDir(t);
-  for(const [v,l] of [['','Auto'+(a?' ('+DIR_LAB[a]+')':'')],['left','Left'],['straight','Straight'],['right','Right']]){const o=document.createElement('option');o.value=v;o.textContent='Facing: '+l;sel.append(o);}
-  sel.value=t.dirOv||'';}
-function dirChanged(t){toast(t.dirOv?'Facing set to '+DIR_LAB[t.dirOv]+'.':'Facing back to auto.');
+  else if(!memoryMode)await tplPatch(t.id,patch);
+  else{const m=memMine.find(x=>x.id===t.id);if(m)Object.assign(m,patch);}
+  if(toBack!==wasBack){if(curT()===t){setSlot(toBack?'back':'front');}await ensureFit(t);scheduleRender();}}
+function fillDirSel(sel,t){sel.textContent='';const a=viewOf(t)==='back'?null:autoDir(t);
+  const opts=[['','Auto'+(a?' ('+DIR_LAB[a]+')':'')],['straight',DIR_LAB.straight],['left',DIR_LAB.left],['right',DIR_LAB.right]];if(!t.builtin)opts.push(['behind',DIR_LAB.behind]);
+  for(const [v,l] of opts){const o=document.createElement('option');o.value=v;o.textContent='Angle: '+l;sel.append(o);}
+  sel.value=viewOf(t)==='back'?'behind':(t.dirOv||'');}
+function dirChanged(t){const d=faceDir(t);toast(viewOf(t)==='back'?'Set to Behind. It now takes the Back design.':t.dirOv?'Angle set to '+DIR_LAB[t.dirOv]+'.':'Angle back to auto.');
   if(dirFilter!=='all'&&!dirMatch(t,dirFilter))studioFilterChanged();else{renderThumbs();if(gridOn)renderGrid();}
-  renderList();const ds=$('#t-dir'),c=curT();if(ds&&c)fillDirSel(ds,c);}
+  renderList();const ds=$('#t-dir'),c=curT();if(ds&&c)fillDirSel(ds,c);try{updateDlCount();}catch(e){}}
 async function deleteTemplate(t){
   if(t.builtin){const h=LS.get('hidden',[]);h.push(t.id);LS.set('hidden',h);LS.set('unhid',LS.get('unhid',[]).filter(x=>x!==t.id));}
   else if(!memoryMode){await idbTx('readwrite',st=>st.delete(t.id));await colDropModel(t.id);mdlTomb(t.id);}
@@ -1481,7 +1503,7 @@ async function deleteTemplate(t){
 }
 async function hideTemplate(t){const h=LS.get('hidden',[]);if(!h.includes(t.id))h.push(t.id);LS.set('hidden',h);LS.set('unhid',LS.get('unhid',[]).filter(x=>x!==t.id));if(curId===t.id)curId=null;await reload();}
 async function restoreHidden(){LS.set('unhid',[...new Set([...LS.get('unhid',[]),...hiddenTpls.map(t=>t.id)])]);LS.set('hidden',[]);await reload();toast('All hidden photos restored.');}
-async function restoreOne(t){LS.set('hidden',LS.get('hidden',[]).filter(x=>x!==t.id));if((t.view||'front')!=='front')LS.set('unhid',[...new Set([...LS.get('unhid',[]),t.id])]);await reload();toast('Restored “'+t.name+'”.');}
+async function restoreOne(t){LS.set('hidden',LS.get('hidden',[]).filter(x=>x!==t.id));if(isSide(t))LS.set('unhid',[...new Set([...LS.get('unhid',[]),t.id])]);await reload();toast('Restored “'+t.name+'”.');}
 
 /* ---------- rendering UI ---------- */
 const view=$('#view'), vctx=view.getContext('2d',{willReadFrequently:true});
@@ -1533,7 +1555,7 @@ async function renderView(){try{undoUI();}catch(e){}
   else if(slotPhoto!==t.id&&viewOf(t)==='front'&&slot!=='front'&&!editMode)setSlot('front'); // new front photo: edit the chest design by default
   slotPhoto=t.id;
   if(shirtHex()&&!Z.hi)pack=await viewPack(t);
-  REC_BOX=true;LASTBOX={};try{renderTo(pack,t,vctx,editMode?{slot:editSlot,quad:editQuad,turn:editSlot==='front'?null:editTurn}:null);}finally{REC_BOX=false;}
+  REC_BOX=true;LASTBOX={};try{renderTo(pack,t,vctx,editMode?{slot:editSlot,quad:editQuad,turn:CHEST(editSlot)?null:editTurn}:null);}finally{REC_BOX=false;}
   if(!editMode){stamp(vctx.canvas);drawLogoHandles(vctx);drawBrush(vctx);drawCrop(vctx);}
   if(editMode)drawHandles(editQuad,pack);
   {const ds=$('#t-dir');if(ds){fillDirSel(ds,t);ds.onchange=()=>setDirOv(t,ds.value).then(()=>dirChanged(t)).catch(()=>toast('Couldn\'t save that.'));}}
@@ -1556,7 +1578,7 @@ function isApproved(t){return !!LS.get('approved',{})[t.id];}
    A photo you've adjusted or approved keeps its print areas exactly where they are now, saved with the photo. Before, the areas were
    worked out again every time Studio loaded, so each change to the automatic placement quietly moved logos you had already fixed. */
 const FROZEN=new Set();
-async function freezeAreas(t){if(!t||t.builtin||viewOf(t)!=='front'||FROZEN.has(t.id)||memoryMode)return;FROZEN.add(t.id);
+async function freezeAreas(t){if(!t||t.builtin||isSide(t)||FROZEN.has(t.id)||memoryMode)return;FROZEN.add(t.id);
   try{const man={...(t.manual||{})},patch={};const r4=q=>q.map(p=>({x:+p.x.toFixed(4),y:+p.y.toFixed(4)}));
     if(!man.front&&t.quad){man.front=true;patch.quad=r4(t.quad);}
     const sl={...(t.sleeves||{})};for(const s of ['left','right']){if(man[s]||!(sl[s]&&sl[s].quad))continue;if(t._farHide&&t._farHide[s])continue;man[s]=true;sl[s]={...sl[s],quad:r4(sl[s].quad)};}
@@ -1604,12 +1626,11 @@ function renderThumbs(){setTimeout(approveUI,0);setTimeout(()=>{try{shirtUI();}c
   }
   if(!shown().length){const p=document.createElement('p');p.className='small muted';p.textContent='No photos of this type yet.';box.append(p);}
 }
-function mpMatch(t){return dirMatch(t,mpDir)&&(mpFilter==='all'||mpFilter==='hidden'||t.group===mpFilter||t.sex===mpFilter);}
+function mpMatch(t){return dirMatch(t,mpDir)&&(mpFilter==='all'||t.group===mpFilter||t.sex===mpFilter);}
 function renderList(){
-  const box=$('#tlist');box.textContent='';const hid=mpFilter==='hidden';
-  $$('#mp-filter button[data-mf]').forEach(b=>b.classList.toggle('on',b.dataset.mf===mpFilter));$('#mp-hid-n').textContent=hiddenTpls.length?' '+hiddenTpls.length:'';
+  const box=$('#tlist');box.textContent='';const hid=mpHid;
+  $('#mf-hidden').classList.toggle('on',hid);$('#mp-hid-n').textContent=hiddenTpls.length?' '+hiddenTpls.length:'';
   const list=(hid?hiddenTpls:templates).filter(mpMatch);
-  $$('#mp-filter button[data-mdir]').forEach(b=>b.classList.toggle('on',b.dataset.mdir===mpDir));
   $('#tlist-empty').style.display=list.length?'none':'block';$('#tlist-empty').textContent=hid?'Nothing hidden.':'None yet.';
   $('#btn-restore').style.display=hid&&list.length?'':'none';$('#mp-hid-note').style.display=hid?'':'none';
   for(const t of list){
@@ -1623,7 +1644,7 @@ function renderList(){
     inp.onchange=()=>{const v=inp.value.trim();if(v&&v!==t.name)renameTemplate(t,v).catch(()=>toast('Couldn\'t rename.'));};
     const badge=document.createElement('span');badge.className='badge';badge.textContent=(t.kind==='hoodie'?'Hoodie · ':'')+(t.builtin?'Built-in':'Yours');
     const row=document.createElement('div');row.className='row';
-    const dsel=document.createElement('select');dsel.className='dir-sel';dsel.title='Which way this model faces. Used by the Left / Straight / Right filters.';fillDirSel(dsel,t);
+    const dsel=document.createElement('select');dsel.className='dir-sel';dsel.title='Which way this model faces. Behind makes it a back photo that takes the Back design.';fillDirSel(dsel,t);
     dsel.onchange=()=>setDirOv(t,dsel.value).then(()=>dirChanged(t)).catch(()=>toast('Couldn\'t save that.'));
     const e=document.createElement('button');e.textContent='View';e.onclick=()=>viewOpen(t.id);im.style.cursor='zoom-in';im.onclick=()=>viewOpen(t.id);
     const hb=document.createElement('button');hb.textContent='Hide';hb.title='Take it out of the studio and AI color batches. Bring it back from the Hidden filter.';
@@ -1651,10 +1672,10 @@ function renderAll(){
 
 /* ---------- edit print area ---------- */
 let editTurn=null;
-function turnUI(t){const sl=editMode&&editSlot!=='front';$('#turn-row').style.display=sl?'flex':'none';if(!sl)return;const off=Math.round(editTurn-turnDefault(t,editSlot));$('#turn-in').value=off;$('#turn-v').textContent=(off>0?'+':'')+off+'°';}
+function turnUI(t){const sl=editMode&&SLV(editSlot);$('#turn-row').style.display=sl?'flex':'none';if(!sl)return;const off=Math.round(editTurn-turnDefault(t,editSlot));$('#turn-in').value=off;$('#turn-v').textContent=(off>0?'+':'')+off+'°';}
 $('#turn-in').oninput=()=>{const t=curT();if(!t)return;editTurn=turnDefault(t,editSlot)+(+$('#turn-in').value);turnUI(t);scheduleRender();};
-function startEdit(){const t=curT();if(!t)return;const sfE=viewOf(t)!=='front'&&slot==='front';if(sfE&&!sideFrontOn(t)){const m=LS.get('sidefront',{});m[t.id]=1;LS.set('sidefront',m);}const sfA=sfE?sideFrontArea(t):null;if(sfE&&!sfA){toast('Couldn\'t place a front area on this photo. Fix the sleeve area first.');return;}
-  editMode=true;editSlot=viewOf(t)==='front'||sfE?slot:viewOf(t);editTurn=editSlot==='front'?null:turnOf(t,editSlot);turnUI(t);const a=sfE?sfA.q:areaOf(t,editSlot)||defaultSleeveQuad(editSlot);editOrig=a.map(p=>({...p}));editQuad=a.map(p=>({...p}));$('#hint').textContent='Editing the '+SLOT_NAMES[editSlot].toLowerCase()+' print area. Drag the corners, or drag inside to move it.';view.style.touchAction='none';view.style.cursor='crosshair';
+function startEdit(){const t=curT();if(!t)return;const sfE=isSide(t)&&slot==='front';if(sfE&&!sideFrontOn(t)){const m=LS.get('sidefront',{});m[t.id]=1;LS.set('sidefront',m);}const sfA=sfE?sideFrontArea(t):null;if(sfE&&!sfA){toast('Couldn\'t place a front area on this photo. Fix the sleeve area first.');return;}
+  editMode=true;editSlot=viewOf(t)==='front'||sfE?slot:viewOf(t);editTurn=CHEST(editSlot)?null:turnOf(t,editSlot);turnUI(t);const a=sfE?sfA.q:areaOf(t,editSlot)||defaultSleeveQuad(editSlot);editOrig=a.map(p=>({...p}));editQuad=a.map(p=>({...p}));$('#hint').textContent='Editing the '+SLOT_NAMES[editSlot].toLowerCase()+' print area. Drag the corners, or drag inside to move it.';view.style.touchAction='none';view.style.cursor='crosshair';
   $('#btn-edit').disabled=true;$('#btn-edit').textContent='Editing print area…';$('#edit-actions').style.display='';$('#btn-save-area').style.display='';$('#btn-apply-sim').style.display='';$('#btn-cancel-area').style.display='';$('#btn-autofit').style.display=editSlot==='front'?'none':'';if(sfE)$('#btn-apply-sim').style.display='none';$('#hint').style.display='block';scheduleRender();}
 function endEdit(){editMode=false;editQuad=null;drag=null;$('#turn-row').style.display='none';view.style.touchAction='';view.style.cursor='';
   $('#btn-edit').disabled=false;$('#btn-edit').textContent='Adjust print area';$('#edit-actions').style.display='none';$('#btn-save-area').style.display='none';$('#btn-apply-sim').style.display='none';$('#btn-cancel-area').style.display='none';$('#btn-autofit').style.display='none';$('#hint').style.display='none';scheduleRender();}
@@ -1685,7 +1706,7 @@ function hitLogo(p){const near=(a,b,r)=>Math.hypot(a[0]-b[0],a[1]-b[1])<r*p.sc;c
     const cs=[[B.x0,B.y0],[B.x1,B.y0],[B.x1,B.y1],[B.x0,B.y1]];for(let i=0;i<4;i++)if(near([p.x,p.y],cs[i],14))return {mode:'size'};
     if(p.x>=B.x0&&p.x<=B.x1&&p.y>=B.y0&&p.y<=B.y1)return {mode:'move'};}
   if(B&&!shown&&p.x>=B.x0&&p.x<=B.x1&&p.y>=B.y0&&p.y<=B.y1)return {mode:'move'};
-  for(const sl of ['front','left','right']){if(sl===slot)continue;const b=LASTBOX[sl];if(b&&p.x>=b.x0&&p.x<=b.x1&&p.y>=b.y0&&p.y<=b.y1)return {mode:'move',pick:sl};}
+  for(const sl of ['front','left','right','back']){if(sl===slot)continue;const b=LASTBOX[sl];if(b&&p.x>=b.x0&&p.x<=b.x1&&p.y>=b.y0&&p.y<=b.y1)return {mode:'move',pick:sl};}
   return null;}
 view.addEventListener('pointerdown',e=>{if(editMode||!curT())return;const p=canvasPt(e);const h=hitLogo(p);
   if(!h){if(SEL){SEL=null;WARP_ON=false;$('#btn-warp').classList.remove('primary');$('#btn-warp-reset').style.display='none';scheduleRender();}return;}
@@ -1874,8 +1895,8 @@ $('#btn-apply-sim').onclick=async()=>{
   }catch(e){toast('Couldn\'t apply the change.');}
 };
 $('#btn-save-area').onclick=async()=>{const t=curT();if(!t)return;const q=editQuad;setDrawn(t,editSlot,true);
-  if(viewOf(t)!=='front'&&editSlot==='front'){const m=LS.get('sidechest',{});m[t.id+(turnedOn(t)?':t':'')]=q.map(p=>({x:+p.x.toFixed(4),y:+p.y.toFixed(4)}));LS.set('sidechest',m);endEdit();toast('Front print area saved for this photo.');scheduleGrid();return;}
-  try{if(editSlot!=='front')saveTurn(t,editSlot,editTurn);await saveArea(t,editSlot,q);endEdit();toast('Print area saved.');scheduleGrid();}catch(e){toast('Couldn\'t save the print area.');}};
+  if(isSide(t)&&editSlot==='front'){const m=LS.get('sidechest',{});m[t.id+(turnedOn(t)?':t':'')]=q.map(p=>({x:+p.x.toFixed(4),y:+p.y.toFixed(4)}));LS.set('sidechest',m);endEdit();toast('Front print area saved for this photo.');scheduleGrid();return;}
+  try{if(SLV(editSlot))saveTurn(t,editSlot,editTurn);await saveArea(t,editSlot,q);endEdit();toast('Print area saved.');scheduleGrid();}catch(e){toast('Couldn\'t save the print area.');}};
 
 /* ---------- design input ---------- */
 function artBounds(c){const s=Math.min(1,600/Math.max(c.width,c.height)),w=Math.max(1,Math.round(c.width*s)),h=Math.max(1,Math.round(c.height*s));
@@ -1909,7 +1930,7 @@ $('#design-file').onchange=async e=>{
     if(loadPlacement(slot))toast('Restored your last placement for '+f.name+'.');
     libSave(f,c);
     setSlot(slot);
-    if(Math.max(img.naturalWidth,img.naturalHeight)<1200&&slot==='front')toast('Low-res design. Exports may look soft.',3500);
+    if(Math.max(img.naturalWidth,img.naturalHeight)<1200&&CHEST(slot))toast('Low-res design. Exports may look soft.',3500);
     rebuildDesign();
   }catch(err){toast('Couldn\'t read that file.');}
   e.target.value='';
@@ -1921,8 +1942,10 @@ $$('#slots button').forEach(b=>b.onclick=()=>{
   const v=b.dataset.slot;if(editMode)cancelEdit();setSlot(v);
   const t=curT();
   // a side photo also shows the chest print, so the front design stays editable here instead of jumping to a front photo
-  if(t&&v==='front'&&viewOf(t)!=='front'&&t.chestQ&&!sideFrontOn(t)){const m=LS.get('sidefront',{});m[t.id]=1;LS.set('sidefront',m);toast('Front design turned on for this side photo. Untick “Show the front design” in Adjust to hide it again.',4500);scheduleRender();}
-  if(t&&v==='front'&&viewOf(t)!=='front'){if(!t.chestQ)toast('Couldn\'t find this photo\'s sleeve area, so the front design can\'t be placed. Fix the sleeve area first (Adjust print area).',5000);else if(t.chestGuess)toast('The chest edge is hard to read on this photo, so the front design is placed by estimate. Click the logo and drag it into place, then Lock print areas.',6000);}
+  if(t&&v==='front'&&isSide(t)&&t.chestQ&&!sideFrontOn(t)){const m=LS.get('sidefront',{});m[t.id]=1;LS.set('sidefront',m);toast('Front design turned on for this side photo. Untick “Show the front design” in Adjust to hide it again.',4500);scheduleRender();}
+  if(t&&v==='front'&&isSide(t)){if(!t.chestQ)toast('Couldn\'t find this photo\'s sleeve area, so the front design can\'t be placed. Fix the sleeve area first (Adjust print area).',5000);else if(t.chestGuess)toast('The chest edge is hard to read on this photo, so the front design is placed by estimate. Click the logo and drag it into place, then Lock print areas.',6000);}
+  else if(t&&v==='back'&&viewOf(t)!=='back'){const m=shown().find(x=>viewOf(x)==='back')||templates.find(x=>viewOf(x)==='back');if(m){curId=m.id;renderThumbs();}else toast('No Behind photos yet. Make some in Make blank models, or set a photo\'s Angle to Behind.',5000);}
+  else if(t&&viewOf(t)==='back'&&v!=='back'){const m=shown().find(x=>viewOf(x)==='front')||templates.find(x=>viewOf(x)==='front');if(m){curId=m.id;slotPhoto=m.id;renderThumbs();}}
   else if(t&&viewOf(t)!==v&&!(viewOf(t)==='front')){const m=shown().find(x=>viewOf(x)===v)||templates.find(x=>viewOf(x)===v);if(m){curId=m.id;renderThumbs();}}
   scheduleRender();
 });
@@ -1939,13 +1962,13 @@ $('#btn-ov-all').onclick=()=>{const t=curT(),o={...ovOf(t,slot)},A=ovAll(),d=des
   for(const [k,v] of Object.entries(o)){if(k==='fold'||k==='shade'||k==='opacity')P[k]=v;else{PL[slot][k]=v;if(k==='top')PL.front.top=v;}}
   for(const key of Object.keys(A)){const [,s2,...nm]=key.split(':');if(s2!==slot||(nm.length&&(!d||nm.join(':')!==d.name)))continue;for(const k of Object.keys(o)){delete A[key][k];delete A[key][k+'@'];}if(!Object.keys(A[key]).length)delete A[key];ovMark(key);}
   ovSave();savePlacement();fineUI();scheduleRender();scheduleGrid();toast('Applied to every photo.');};
-$('#btn-reset').onclick=()=>{const d0=slot==='front'?{size:.85,y:.1,x:0,wrap:.35,curve:0,rot:0,yaw:0,pitch:0,bend:0}:{size:.95,y:.5,x:0,wrap:.7,hem:HEM_IN,curve:0,rot:0,yaw:0,pitch:0,bend:0};delete PL[slot].cx;delete P.cx;Object.assign(PL[slot],d0);Object.assign(P,{fold:DEFAULTS.fold,shade:DEFAULTS.shade,opacity:DEFAULTS.opacity},d0);syncSliders();scheduleRender();savePlacement();scheduleGrid();};
+$('#btn-reset').onclick=()=>{const d0=CHEST(slot)?{size:.85,y:.1,x:0,wrap:.35,curve:0,rot:0,yaw:0,pitch:0,bend:0}:{size:.95,y:.5,x:0,wrap:.7,hem:HEM_IN,curve:0,rot:0,yaw:0,pitch:0,bend:0};delete PL[slot].cx;delete P.cx;Object.assign(PL[slot],d0);Object.assign(P,{fold:DEFAULTS.fold,shade:DEFAULTS.shade,opacity:DEFAULTS.opacity},d0);syncSliders();scheduleRender();savePlacement();scheduleGrid();};
 
 /* ---------- true size + DPI ---------- */
 function tsUI(){$('#ts-on').checked=TS.on;$('#ts-ctl').style.display=TS.on?'block':'none';
   $('#ts-units').value=TS.units;$('#ts-in-u').textContent=$('#ts-top-u').textContent=TS.units==='px'?'px':'inches';
   if(document.activeElement!==$('#ts-in'))$('#ts-in').value=toU(PL[slot].inches);
-  $('#ts-collar-ctl').style.display=TS.on&&slot==='front'?'block':'none';if(document.activeElement!==$('#ts-collar'))$('#ts-collar').value=toU(PL.front.top);
+  $('#ts-collar-ctl').style.display=TS.on&&CHEST(slot)?'block':'none';if(document.activeElement!==$('#ts-collar'))$('#ts-collar').value=toU(PL[CHEST(slot)?slot:'front'].top);
   fineUI();dpiUI();}
 /* fine placement controls: in true-to-size mode they edit the real measurements (same numbers as Printify) */
 const STEP_IN=1/300;
@@ -1971,7 +1994,7 @@ function ovOf(t,s){return {...ovPhoto(t,s),...ovDesign(t,s)};}
 const BASE_DEF={size:.85,y:.1,x:0,curve:0,rot:0,yaw:0,pitch:0,bend:0,wrap:.35};
 function baseOf(key){if(key==='inches')return PL[slot].inches;if(key==='top')return PL.front.top;if(key==='cx')return typeof PL[slot].cx==='number'?PL[slot].cx:0;
   if(key==='hem')return typeof PL[slot].hem==='number'?PL[slot].hem:HEM_IN;if(key==='fold'||key==='shade'||key==='opacity')return P[key];
-  return typeof PL[slot][key]==='number'?PL[slot][key]:(slot!=='front'&&key==='wrap'?.7:slot!=='front'&&key==='size'?.95:slot!=='front'&&key==='y'?.5:BASE_DEF[key]);}
+  return typeof PL[slot][key]==='number'?PL[slot][key]:(SLV(slot)&&key==='wrap'?.7:SLV(slot)&&key==='size'?.95:SLV(slot)&&key==='y'?.5:BASE_DEF[key]);}
 function effOf(key){const o=ovOf(curT(),slot);return typeof o[key]==='number'?o[key]:baseOf(key);}
 function ovSet(key,v){const t=curT(),k=ovKey(t,slot);if(!k)return;const A=ovAll();
   // writing at photo level clears the same setting from this design's tweak layer, so the change is what you see
@@ -1982,7 +2005,7 @@ function ovSet(key,v){const t=curT(),k=ovKey(t,slot);if(!k)return;const A=ovAll(
 function ovUI(){const t=curT(),A=ovAll(),pk=ovPhotoKey(t,slot),dk=ovDesignKey(t,slot),np=Object.keys(ovPhoto(t,slot)).length,nd=Object.keys(ovDesign(t,slot)).length;
   $('#ov-bar').style.display='flex';$('#ov-msg').textContent=nd?'This photo has a tweak for this design only.':np?'Adjusted on this photo — every design uses it.':'Adjustments save to this photo and every design uses them.';
   $('#btn-ov-reset').style.display=np||nd?'':'none';$('#btn-ov-all').style.display=np||nd?'':'none';$('#ov-scope').checked=OV_SCOPE==='design';}
-function fineDefs(){const sl=slot!=='front',ts=TS.on,u=v=>TS.units==='px'?Math.round(v*300)+' px':(+v.toFixed(2))+'"';
+function fineDefs(){const sl=SLV(slot),ts=TS.on,u=v=>TS.units==='px'?Math.round(v*300)+' px':(+v.toFixed(2))+'"';
   const sgn=(v,f)=>(v>0?'+':'')+f(v), K=(key,o)=>({...o,key,get:()=>effOf(key),set:v=>ovSet(key,v)});
   return {
     size: ts?K('inches',{lab:'Width',min:.25,max:sl?6:16,step:STEP_IN,fmt:u}):K('size',{lab:'Size',min:.05,max:1.2,step:.002,fmt:v=>Math.round(v*100)+'%'}),
@@ -1999,11 +2022,11 @@ function fineDefs(){const sl=slot!=='front',ts=TS.on,u=v=>TS.units==='px'?Math.r
     fold:K('fold',{lab:'Follow folds',min:0,max:1,step:.01,fmt:v=>Math.round(v*100)+'%'}),
     shade:K('shade',{lab:'Fabric shading',min:0,max:1,step:.01,fmt:v=>Math.round(v*100)+'%'}),
     op:K('opacity',{lab:'Ink opacity',min:.4,max:1,step:.01,fmt:v=>Math.round(v*100)+'%'}),
-    ...((sl||curT()&&viewOf(curT())!=='front')?{fshow:{lab:'How much shows on this photo',min:-60,max:90,step:1,get:()=>{const t=curT();return t&&(viewOf(t)==='front')===sl?turnDefault(t,slot)-turnOf(t,slot):0;},set:v=>{const t=curT();if(t&&(viewOf(t)==='front')===sl)saveTurn(t,slot,turnDefault(t,slot)-v);},fmt:v=>v===0?'half (default)':v>0?'more (+'+v+'°)':'less ('+v+'°)'}}:{})};}
-function fineUI(){const D=fineDefs();{const t=curT();$('#fshow-ctl').style.display=t&&((slot!=='front'&&viewOf(t)==='front')||(slot==='front'&&viewOf(t)!=='front'&&t.chestQ))?'block':'none';}for(const [id,d] of Object.entries(D)){const el=$('#'+id);el.min=d.min;el.max=d.max;el.step=d.step;el.value=d.get();const lb=$('#'+id+'-lab');if(lb)lb.textContent=d.lab;$('#v-'+id).textContent=d.fmt(d.get());}ovUI();
-  if(document.activeElement!==$('#ts-in'))$('#ts-in').value=toU(PL[slot].inches);if(document.activeElement!==$('#ts-collar'))$('#ts-collar').value=toU(PL.front.top);}
+    ...((sl||curT()&&isSide(curT()))?{fshow:{lab:'How much shows on this photo',min:-60,max:90,step:1,get:()=>{const t=curT();return t&&(viewOf(t)==='front')===sl?turnDefault(t,slot)-turnOf(t,slot):0;},set:v=>{const t=curT();if(t&&(viewOf(t)==='front')===sl)saveTurn(t,slot,turnDefault(t,slot)-v);},fmt:v=>v===0?'half (default)':v>0?'more (+'+v+'°)':'less ('+v+'°)'}}:{})};}
+function fineUI(){const D=fineDefs();{const t=curT();$('#fshow-ctl').style.display=t&&((SLV(slot)&&viewOf(t)==='front')||(slot==='front'&&isSide(t)&&t.chestQ))?'block':'none';}for(const [id,d] of Object.entries(D)){const el=$('#'+id);el.min=d.min;el.max=d.max;el.step=d.step;el.value=d.get();const lb=$('#'+id+'-lab');if(lb)lb.textContent=d.lab;$('#v-'+id).textContent=d.fmt(d.get());}ovUI();
+  if(document.activeElement!==$('#ts-in'))$('#ts-in').value=toU(PL[slot].inches);if(document.activeElement!==$('#ts-collar'))$('#ts-collar').value=toU(PL[CHEST(slot)?slot:'front'].top);}
 function fineSet(id,v){const d=fineDefs()[id];v=Math.max(d.min,Math.min(d.max,v));d.set(v);$('#'+id).value=v;$('#v-'+id).textContent=d.fmt(v);
-  if(id==='size'||id==='py')dpiUI();if(id==='size'&&document.activeElement!==$('#ts-in'))$('#ts-in').value=toU(PL[slot].inches);if(id==='py'&&slot==='front'&&document.activeElement!==$('#ts-collar'))$('#ts-collar').value=toU(PL.front.top);
+  if(id==='size'||id==='py')dpiUI();if(id==='size'&&document.activeElement!==$('#ts-in'))$('#ts-in').value=toU(PL[slot].inches);if(id==='py'&&CHEST(slot)&&document.activeElement!==$('#ts-collar'))$('#ts-collar').value=toU(PL[slot].top);
   scheduleRender();scheduleGrid();}
 for(const id of ['size','py','px','curve','rot','yaw','pitch','bend','fshow','wrap','fold','shade','op'])$('#'+id).addEventListener('input',e=>fineSet(id,+e.target.value));
 $$('.nb').forEach(b=>{let tm=null;const go=()=>{const id=b.dataset.n,d=fineDefs()[id];fineSet(id,d.get()+(+b.dataset.d)*(id==='curve'||id==='bend'?.01:id==='rot'||id==='yaw'||id==='pitch'?.5:id==='fshow'?1:d.step*(TS.on||id==='py'&&slot!=='front'?1:2.5)));};
@@ -2015,7 +2038,7 @@ function dpiUI(){const el=$('#dpi');if(!design){el.textContent='';return;}
   el.style.color=col;el.textContent='≈ '+dpi+' DPI at '+(TS.units==='px'?Math.round(inch*300)+' px ('+(+inch.toFixed(2))+'")':(+inch.toFixed(2))+'"')+' wide · '+lab;}
 $('#ts-on').onchange=e=>{TS.on=e.target.checked;LS.set('ts',TS);tsUI();scheduleRender();scheduleGrid();};
 $('#ts-units').onchange=e=>{TS.units=e.target.value;LS.set('ts',TS);$('#ts-in').value=toU(PL[slot].inches);$('#ts-collar').value=toU(PL.front.top);tsUI();};
-$('#ts-collar').oninput=e=>{const v=fromU(parseFloat(e.target.value));if(v>=0&&v<20){PL.front.top=v;if(slot==='front')P.top=v;savePlacement();scheduleRender();scheduleGrid();}};
+$('#ts-collar').oninput=e=>{const v=fromU(parseFloat(e.target.value));if(v>=0&&v<20){const ck=CHEST(slot)?slot:'front';PL[ck].top=v;if(CHEST(slot))P.top=v;savePlacement();scheduleRender();scheduleGrid();}};
 $('#ts-in').oninput=e=>{const v=fromU(parseFloat(e.target.value));if(v>0&&v<30){PL[slot].inches=v;P.inches=v;dpiUI();savePlacement();scheduleRender();scheduleGrid();}};
 
 /* ---------- remembered placement ---------- */
@@ -2067,8 +2090,8 @@ setTimeout(()=>{const sp=$('#splitT');if(!sp)return;let drag=false;
     $('#pane-left').style.setProperty('--tcol',w+'px');LS.set('tcol',w);});
   const end=()=>{if(!drag)return;drag=false;sp.classList.remove('drag');scheduleRender();};sp.addEventListener('pointerup',end);sp.addEventListener('pointercancel',end);
   sp.addEventListener('dblclick',()=>{LS.set('tcol',0);leftLayout();scheduleRender();});},0);
-function setGrid(on){gridOn=on;setTimeout(leftLayout,0);$('#v-grid').classList.toggle('on',on);$('#v-strip').classList.toggle('on',!on);$('#grid').style.display=on?'grid':'none';$('#thumbs').style.display=on?'none':'flex';$('#sel-ctl').style.display=on?'flex':'none';if(on)renderGrid();}
-$('#v-grid').onclick=()=>setGrid(true);$('#v-strip').onclick=()=>setGrid(false);
+function setGrid(on){gridOn=on;setTimeout(leftLayout,0);$('#f-view').value=on?'grid':'strip';$('#grid').style.display=on?'grid':'none';$('#thumbs').style.display=on?'none':'flex';$('#sel-ctl').style.display=on?'flex':'none';if(on)renderGrid();}
+
 $('#sel-all').onclick=()=>{shown().forEach(t=>excluded.delete(t.id));LS.set('excluded',[...excluded]);renderGrid();renderThumbs();};
 $('#sel-none').onclick=()=>{shown().forEach(t=>excluded.add(t.id));LS.set('excluded',[...excluded]);renderGrid();renderThumbs();};
 
@@ -2119,17 +2142,22 @@ const cfBase=()=>($('#cf-url').value||'http://127.0.0.1:8188').replace(/\/+$/,''
 const GEN_POSES=['m01','m03','f04','f07'];
 function cfPoseList(){return poseTemplates.filter(t=>GEN_POSES.includes(t.id));}
 const poseRef=id=>poseTemplates.find(t=>t.id===id)||templates.find(t=>t.id===id);
-function cfRenderPoses(){const box=$('#cf-poses');box.textContent='';const cnt={men:0,women:0};
-  for(const t of cfPoseList()){const d=document.createElement('div');const on=CF.sel.has(t.id);d.className='gtile'+(on?' sel on':'');d.style.cssText='position:relative;padding:0;cursor:pointer';
-    const c=document.createElement('div');c.style.cssText='position:relative;aspect-ratio:4/5;overflow:hidden;background:#000';
-    const a=document.createElement('img');a.src=t.file;a.alt='';a.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:'+(on?1:.6);a.loading='lazy';
-    c.append(a);const w=t.group==='women';cnt[w?'women':'men']++;const sp=document.createElement('span');sp.textContent=(w?'Woman ':'Man ')+cnt[w?'women':'men'];d.append(c,sp);
-    d.onclick=()=>{CF.sel.has(t.id)?CF.sel.delete(t.id):CF.sel.add(t.id);cfRenderPoses();};box.append(d);}
-  $('#cf-n').textContent=CF.sel.size+' picked';$('#cf-go').disabled=!CF.ok||!CF.sel.size||CF.busy;
-  const why=$('#cf-why');if(why)why.textContent=CF.busy?'':!CF.ok?'Connect to ComfyUI first (button at the top).':!CF.sel.size?'Pick at least one model above.':(()=>{const n=CF.sel.size*(+$('#cf-per').value||1);return 'Makes '+n+' model'+(n>1?'s':'')+' ('+n*2+' photos).';})();
+const CF_ANG=[['straight','Straight'],['left','Angle left'],['right','Angle right'],['behind','Behind']];
+CF.g=new Set(LS.get('cfG',['men','women']));CF.a=new Set(LS.get('cfA',['left','right']));
+function cfCount(){return CF.g.size*CF.a.size*(+$('#cf-per').value||1);}
+function cfRenderPoses(){const box=$('#cf-poses');box.textContent='';
+  $$('[data-cg]').forEach(b=>b.classList.toggle('on',CF.g.has(b.dataset.cg)));
+  const gs=CF.g.size?[...CF.g]:['men','women'];
+  for(const [a,lab] of CF_ANG){const on=CF.a.has(a);const d=document.createElement('div');d.className='gtile'+(on?' sel on':'');d.style.cssText='position:relative;padding:0;cursor:pointer';
+    const c=document.createElement('div');c.style.cssText='position:relative;aspect-ratio:4/5;overflow:hidden;background:#000;display:flex';
+    for(const g of gs){const im=document.createElement('img');im.src='vendor/angles/'+(g==='men'?'m':'w')+'-'+(a==='left'||a==='right'?'angle':a)+'.jpg';im.alt='';
+      im.style.cssText='flex:1;min-width:0;height:100%;object-fit:cover;opacity:'+(on?1:.5)+(a==='right'?';transform:scaleX(-1)':'');c.append(im);}
+    const sp=document.createElement('span');sp.textContent=lab;d.append(c,sp);
+    d.onclick=()=>{CF.a.has(a)?CF.a.delete(a):CF.a.add(a);LS.set('cfA',[...CF.a]);cfRenderPoses();};box.append(d);}
+  const n=cfCount();$('#cf-n').textContent=n?n+' photo'+(n>1?'s':''):'';$('#cf-go').disabled=!CF.ok||!n||CF.busy;
+  const why=$('#cf-why');if(why)why.textContent=CF.busy?'':!CF.ok?'Connect to ComfyUI first (button at the top).':!CF.g.size?'Pick Men, Women or both.':!CF.a.size?'Pick at least one angle.':'Makes '+n+' photo'+(n>1?'s':'')+'.';
   const st=$('#g-setting'),bg=$('#cf-bg');if(st&&bg){const same=bg.value==='same';st.disabled=!same;$('#g-setting-l').style.opacity=same?1:.55;}}
-$$('[data-pf]').forEach(b=>b.onclick=()=>{const f=b.dataset.pf;for(const t of cfPoseList())if(f==='all'||f===t.group)CF.sel.add(t.id);cfRenderPoses();});
-$('#cf-none').onclick=()=>{CF.sel.clear();cfRenderPoses();};
+$$('[data-cg]').forEach(b=>b.onclick=()=>{const g=b.dataset.cg;CF.g.has(g)?CF.g.delete(g):CF.g.add(g);LS.set('cfG',[...CF.g]);cfRenderPoses();});
 for(const id of ['cf-per','cf-bg'])$('#'+id).addEventListener('change',()=>cfRenderPoses());
 async function cfCheck(){$('#cf-st').textContent='Connecting…';setTimeout(cfFileLists,500);
   try{const r=await fetch(cfBase()+'/object_info/ModelPatchLoader');if(!r.ok)throw 0;const j=await r.json();
@@ -2252,19 +2280,22 @@ function cfText(ref,person,scene,arms,angle){const woman=ref.group==='women',her
   const direct=(angle==='sl'||angle==='sr')&&(($('#cf-turnmode')&&$('#cf-turnmode').value)||'direct')==='direct';
   const sh=angle==='sl'?'right':'left',she=woman?'she':'he';
   /* tested on the GPU: "turned at 45 degrees, side toward the camera, upper body twisted back" lands at about 45 degrees with the chest still showing (plain "shoulder toward the camera" stayed straight on) */
-  const ang=direct?`turned sideways at a 45 degree angle with ${her} ${sh} side toward the camera, upper body twisted partly back toward the lens, looking at the camera`:'';
+  const back=angle==='back';
+  const ang=back?`photographed from directly behind, standing with ${her} back to the camera, looking back over ${her} shoulder toward the camera, ${her} arms relaxed at ${her} sides with the hands clear of the back of the shirt`
+    :direct?`turned sideways at a 45 degree angle with ${her} ${sh} side toward the camera, upper body twisted partly back toward the lens, looking at the camera`:'';
   const zv=+(($('#cf-zoom')&&$('#cf-zoom').value)||1.18),frame=zv>=1.5?'the waist':zv>=1.3?'the hips':zv>=1.1?'mid-thigh':'the knees';
   /* the shirt goes right after who the person is: lower down, the body and glam wording turned it into a fitted scoop-neck women's top */
   const ml=m.split('\n'),shirt=`CLOTHES: a plain blank ${col} classic unisex crew-neck t-shirt (Bella+Canvas 3001), nothing printed on it, ${woman?'a fitted unisex cut that sits close to the body and follows her shape without being tight':'a regular unisex fit that sits close to the chest and shoulders'}, a high round ribbed crew neckline close to the base of the neck, regular short sleeves with a wide opening reaching just above the elbow, worn untucked with the hem hanging loose over the waistband and the full bottom hem visible, ${pick(woman?VARY.denimW:VARY.denimM)}`;
-  return `${direct?`SIDE ANGLE PHOTO: ${she} stands turned sideways at a 45 degree angle, ${her} ${sh} side toward the camera, then twists ${her} upper body partly back toward the camera so the front of the shirt is clearly visible at an angle\n`:''}${ml[0]}
+  return `${back?`BACK VIEW PHOTO: photographed from behind, ${she} stands with ${her} back to the camera and looks back over ${her} shoulder, the whole back of the shirt clearly visible and unobstructed${woman?', her hair pulled up in a bun or high ponytail so no hair covers the back of the shirt':''}\n`:''}${direct?`SIDE ANGLE PHOTO: ${she} stands turned sideways at a 45 degree angle, ${her} ${sh} side toward the camera, then twists ${her} upper body partly back toward the camera so the front of the shirt is clearly visible at an angle\n`:''}${ml[0]}
 ${shirt}
 ${ml.slice(1).join('\n')}
-POSE: ${ang?ang+', ':'standing facing the camera, '}${ang?pose.replace(/, a casual easy stance.*$/,''):pose}${extra}, nothing covering the front of the shirt
-ENVIRONMENT: ${place}, ${direct?light.replace(/from the front and slightly to the side lighting \w+ face and the front of the shirt/,'from the side'):light}, rich natural colors and contrast, gentle shadows that shape the face, the light catching the cotton so the shirt shows its fabric texture, folds and the shape of the body underneath, background softly out of focus
-FOV: ${direct?'85mm lens at chest height, ':''}framed from ${frame} to just above the head with space above the head, shot on a Canon EOS R5 with an 85mm f/1.8 lens, shallow depth of field, candid lifestyle photo, true-to-life colors, subtle film grain, real photograph, sharp focus on the shirt`;}
+POSE: ${ang?ang+', ':'standing facing the camera, '}${back?'':ang?pose.replace(/, a casual easy stance.*$/,''):pose}${extra}, nothing covering the ${back?'back':'front'} of the shirt
+ENVIRONMENT: ${place}, ${back?light.replace(/front of the shirt/,'back of the shirt'):direct?light.replace(/from the front and slightly to the side lighting \w+ face and the front of the shirt/,'from the side'):light}, rich natural colors and contrast, gentle shadows that shape the face, the light catching the cotton so the shirt shows its fabric texture, folds and the shape of the body underneath, background softly out of focus
+FOV: ${direct||back?'85mm lens at chest height, ':''}framed from ${frame} to just above the head with space above the head, shot on a Canon EOS R5 with an 85mm f/1.8 lens, shallow depth of field, candid lifestyle photo, true-to-life colors, subtle film grain, real photograph, sharp focus on the shirt`;}
 const W_POSE={'':'arms hanging loose and relaxed at her sides, a casual easy stance with her weight on her back leg',hips:'one hand resting lightly on her hip, the other hanging loose, a casual easy stance',hip:'one hand resting lightly on her hip, the other arm hanging loose, a casual easy stance',pocket:'one thumb hooked loosely in a front pocket of her jeans, the other arm relaxed, a casual easy stance'};
 
 async function cfOne(ref,str,n,o){o=o||{};const base=cfBase();
+  if(o.angle==='back')return cfBack(ref,n,o);
   if(o.angle&&o.angle[0]==='s'&&viewOf(ref)==='front'&&!o._baseOnly)return cfDirect(ref,n,o);
   let pid=ref.id+(viewOf(ref)==='front'&&o.angle?'~'+o.angle:viewOf(ref)==='front'&&o.arms?'~'+o.arms:'');
   let pr=await fetch('vendor/poses/'+pid+'.png');if(!pr.ok&&o.angle){o.angle='';pid=ref.id+(viewOf(ref)==='front'&&o.arms?'~'+o.arms:'');pr=await fetch('vendor/poses/'+pid+'.png');}
@@ -2287,7 +2318,7 @@ async function cfOne(ref,str,n,o){o=o||{};const base=cfBase();
   let ibf=ib;
   if(ZA&&ZA.W){try{const im=await loadImage(URL.createObjectURL(ib)),W=im.naturalWidth,H=im.naturalHeight,cw=W/ZA.z,ch=H/ZA.z,sx=Math.max(0,Math.min(W-cw,ZA.x*W*(1-1/ZA.z))),sy=Math.max(0,Math.min(H-ch,ZA.y*H*(1-1/ZA.z)));
     const c=document.createElement('canvas');c.width=Math.round(cw);c.height=Math.round(ch);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(im,sx,sy,cw,ch,0,0,c.width,c.height);ibf=await canvasBlob(c,'image/png');}catch(e){ZA=null;}}
-  if(viewOf(ref)!=='front'){try{const im=await loadImage(URL.createObjectURL(ibf));const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);
+  if(isSide(ref)){try{const im=await loadImage(URL.createObjectURL(ibf));const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);
     const f=await detectFacing(c),want=viewOf(ref); // a left-sleeve photo faces the left edge, a right-sleeve photo the right edge
     if(f&&f!==want){const c2=document.createElement('canvas');c2.width=c.width;c2.height=c.height;const x=c2.getContext('2d');x.translate(c.width,0);x.scale(-1,1);x.drawImage(c,0,0);
       ibf=await canvasBlob(c2,'image/png');}}catch(e){}}
@@ -2351,18 +2382,33 @@ async function cfLift(bl){try{const im=await loadImage(URL.createObjectURL(bl)),
 /* the Framing crop, as a function: cut the zoomed frame out of a full-size render */
 async function zaCrop(bl,ZA){const im=await loadImage(URL.createObjectURL(bl)),W=im.naturalWidth,H=im.naturalHeight,cw=W/ZA.z,ch=H/ZA.z,sx=Math.max(0,Math.min(W-cw,ZA.x*W*(1-1/ZA.z))),sy=Math.max(0,Math.min(H-ch,ZA.y*H*(1-1/ZA.z)));
   const c=document.createElement('canvas');c.width=Math.round(cw);c.height=Math.round(ch);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(im,sx,sy,cw,ch,0,0,c.width,c.height);return canvasBlob(c,'image/png');}
-async function cfSaveGen(ref,ibf,o,n,ZA,fname){
+async function cfSaveGen(ref,ibf,o,n,ZA,fname){const VW=o.view||viewOf(ref);
   ibf=await cfUpscale(ibf);ibf=await cfLift(ibf);if(ibf.type==='image/jpeg')fname=fname.replace(/\.png$/i,'.jpg');
-  const name=o.setName?o.setName+' · '+(viewOf(ref)==='front'?(o.angle&&o.angle[0]==='s'?'turned '+(o.angle==='sl'?'right':'left'):'front'):viewOf(ref)+' side'):(ref.group==='women'?'Gen woman':'Gen man')+' · '+ref.id.toUpperCase()+' pose'+(n>1?' '+n:'');
+  const name=o.setName?o.setName+' · '+(VW==='back'?'behind':viewOf(ref)==='front'?(o.angle&&o.angle[0]==='s'?'turned '+(o.angle==='sl'?'right':'left'):'front'):viewOf(ref)+' side'):(ref.group==='women'?'Gen woman':'Gen man')+' · '+ref.id.toUpperCase()+' pose'+(n>1?' '+n:'');
   const f=new File([ibf],fname,{type:ibf.type||'image/png'});
   const PS=.9,zt=v=>ZA?{x:ZA.x+(v.x-ZA.x)*ZA.z,y:ZA.y+(v.y-ZA.y)*ZA.z}:v,tq=q=>q.map(v=>zt({x:.5+(v.x-.5)*PS,y:1+(v.y-1)*PS})); // pose images are scaled 90% from the bottom centre, then by the Framing zoom
-  const sl={};if(ref.sleeves)for(const k of ['left','right'])if(ref.sleeves[k]&&ref.sleeves[k].quad)sl[k]=tq(ref.sleeves[k].quad);
-  const newId=await addTemplate(f,name,'tee',viewOf(ref),{quad:tq(ref.quad),seedSleeves:sl,sex:ref.group,pose:ref.id,setId:o.setId||null,facing:o.angle==='sl'?'right':o.angle==='sr'?'left':null,quiet:true});
+  const sl={};if(ref.sleeves&&VW!=='back')for(const k of ['left','right'])if(ref.sleeves[k]&&ref.sleeves[k].quad)sl[k]=tq(ref.sleeves[k].quad);
+  const newId=await addTemplate(f,name,'tee',VW,{quad:tq(ref.quad),seedSleeves:sl,sex:ref.group,pose:ref.id,setId:o.setId||null,facing:o.angle==='sl'?'right':o.angle==='sr'?'left':null,quiet:true});
   setTimeout(()=>{const t=templates.find(x=>x.id===newId);if(t)segHide(t).then(()=>{if(curT()&&curT().id===newId)scheduleRender();}).catch(()=>{});},300); // new photos: hide the print outside the shirt from the start
   return {newId,url:URL.createObjectURL(ibf),name};}
 /* slight turn: Z-Image Turbo won't turn the body from a pose guide, so make one straight-on photo, then have the Qwen edit model
    turn that photo left and right. Both turned photos come from the same base, so the person matches exactly. */
 /* a turned photo generated in one pass: angle in the prompt, no skeleton, no turn edit. Both photos of a pair share the person, scene and seed so it's the same model */
+/* behind: generated in one pass from the prompt (no pose guide). From behind, body detection sees the left shoulder on the left of the photo;
+   up to 3 seeds until it does (a photo where the model turned to face the camera is re-rolled) */
+async function cfBack(ref,n,o){const base=cfBase();let best=null;
+  for(let a=0;a<3&&!CF.stop;a++){
+    const r=await fetch(base+'/prompt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:cfPrompt(cfText(ref,o.person,o.scene,o.arms,'back'),null,(o.seed||1)+a*7919+13,0,1024,1280,true,3),client_id:'mockup-studio'})});
+    const j=await r.json();if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||'ComfyUI rejected the job.');
+    let out=null;for(let i=0;i<600&&!CF.stop;i++){await new Promise(z=>setTimeout(z,1500));const h=await (await fetch(base+'/history/'+j.prompt_id)).json();const e=h[j.prompt_id];
+      if(e&&e.status&&e.status.status_str==='error')throw new Error('ComfyUI hit an error. Check its window for details.');
+      if(e&&e.outputs&&e.outputs['13']){out=e.outputs['13'].images[0];break;}}
+    if(!out)throw new Error(CF.stop?'Stopped.':'Timed out waiting for ComfyUI.');
+    const blob=await (await fetch(base+'/view?'+new URLSearchParams({filename:out.filename,subfolder:out.subfolder||'',type:out.type||'output'}))).blob();
+    let ok=null;try{const im=await loadImage(URL.createObjectURL(blob));const [w,h]=fitSize(im.naturalWidth,im.naturalHeight,640);const pr=await (await loadPose()).run(drawScaled(im,w,h));const lm=pr&&pr.poseLandmarks;if(lm)ok=lm[11].x<lm[12].x;}catch(e){}
+    best={blob,fn:out.filename};$('#cf-log').textContent='Behind check: try '+(a+1)+(ok===false?' (facing the camera, trying again)':ok?' (back to the camera)':'');if(ok!==false)break;}
+  if(!best)throw new Error('Stopped.');
+  return cfSaveGen(ref,best.blob,{...o,view:'back'},n,null,best.fn);}
 async function cfDirect(ref,n,o){const base=cfBase();o.shared=o.shared||{};const S=o.shared;
   /* shoulder depth from body detection: negative = body turned toward the right of the photo ('sl'), positive = toward the left ('sr') */
   const dzOf=async bl=>{try{const im=await loadImage(URL.createObjectURL(bl));const [w,h]=fitSize(im.naturalWidth,im.naturalHeight,640);const r=await (await loadPose()).run(drawScaled(im,w,h));const lm=r&&r.poseLandmarks;if(!lm)return null;
@@ -2382,7 +2428,10 @@ async function cfDirect(ref,n,o){const base=cfBase();o.shared=o.shared||{};const
     return {blob:await (await fetch(base+'/view?'+new URLSearchParams({filename:out.filename,subfolder:out.subfolder||'',type:out.type||'output'}))).blob(),fn:out.filename};};
   /* first photo of the pair: generated angled; up to 3 seeds until body detection sees a real turn */
   if(!S.first){let best=null;for(let a=0;a<4&&!CF.stop;a++){const g=await gen(o.angle,(o.seed||1)+a*7919),m=await dzOf(g.blob);const ok=m&&m.ratio>.25&&m.ratio<.58,sc=m?-Math.abs(m.ratio-.45):-9;if(!best||sc>best.sc)best={...g,dz:m?m.dz:null,sc};$('#cf-log').textContent='Turn check: try '+(a+1)+', shoulders/torso '+(m?m.ratio.toFixed(2):'?')+(ok?' (turned)':m&&m.ratio<=.25?' (too far round, trying again)':' (too straight, trying again)');if(ok)break;}
-    S.first=best;const side=best.dz!==null&&best.dz>.05?'sr':'sl'; // label it by the way she actually turned
+    let side=best.dz!==null&&best.dz>.05?'sr':'sl'; // label it by the way she actually turned
+    // only one side picked and she turned the other way: mirror it (not for scenes with writing, which would read backwards)
+    if(o.want&&side!==o.want&&!/flag|sign|storefront|coffee|downtown|street|range/i.test(o.scene||'')){best={...best,blob:await flip(best.blob),fn:best.fn.replace(/(\.\w+)$/,'_m$1')};side=o.want;}
+    S.first=best;
     S.firstSide=side;return cfSaveGen(ref,best.blob,{...o,angle:side},n,null,best.fn);}
   /* second photo: the other way. Mirroring the first gives the same woman, exactly opposite. Scenes with a flag or writing would read backwards, so those get their own render */
   const other=S.firstSide==='sl'?'sr':'sl',noMirror=/flag|sign|storefront|coffee|downtown|street|range/i.test(o.scene||'');
@@ -2431,13 +2480,17 @@ async function cfTurnOne(ref,str,n,o){const base=cfBase();o.shared=o.shared||{};
   return cfSaveGen(ref,ob,o,n,b.za,out.filename);}
 $('#cf-go').onclick=async()=>{if(CF.busy)return;CF.busy=true;CF.stop=false;$('#cf-go').disabled=true;$('#cf-stop').style.display='';
   const per=+$('#cf-per').value,str=.6;
-  // every model is a pair: one straight-on photo, turned ~30° each way by Qwen (turned right shows the right sleeve, turned left the left sleeve)
-  const jobs=[];// [ref, opts]
-  const bases=[...new Set([...CF.sel].map(id=>id.replace(/[lr]$/,'')))].filter(b0=>GEN_POSES.includes(b0));
-  for(const b0 of bases)for(let k=1;k<=per;k++){const front=poseRef(b0);if(!front)continue;
-    const o={scene:cfScene(front.group==='women'),arms:cfArms(front.group==='women'),person:cfPerson(front),seed:Math.floor(Math.random()*2**48),setId:'set'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),shared:{}};
-    o.setName=(front.group==='women'?'Woman':'Man')+' set '+o.setId.slice(-4).toUpperCase();
-    for(const a of ['sl','sr'])jobs.push([front,{...o,angle:a},k]);}
+  // one set per gender per model: the same person and scene at every angle picked. Left/right share one render (the second is usually its mirror)
+  const jobs=[];// [ref, opts, k]
+  const one=CF.a.has('left')!==CF.a.has('right');
+  for(const g of ['men','women'])if(CF.g.has(g))for(let k=1;k<=per;k++){const ids=GEN_POSES.filter(id=>{const t=poseRef(id);return t&&t.group===g;});if(!ids.length)continue;
+    const front=poseRef(ids[Math.floor(Math.random()*ids.length)]);
+    const o={scene:cfScene(g==='women'),arms:cfArms(g==='women'),person:cfPerson(front),seed:Math.floor(Math.random()*2**48),setId:'set'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),shared:{}};
+    o.setName=(g==='women'?'Woman':'Man')+' set '+o.setId.slice(-4).toUpperCase();
+    if(CF.a.has('straight'))jobs.push([front,{...o,angle:''},k]);
+    if(CF.a.has('left'))jobs.push([front,{...o,angle:'sr',want:one?'sr':null},k]);
+    if(CF.a.has('right'))jobs.push([front,{...o,angle:'sl',want:one?'sl':null},k]);
+    if(CF.a.has('behind'))jobs.push([front,{...o,angle:'back'},k]);}
   const total=jobs.length;let done=0,fails=0;const newIds=[];
   try{for(const [ref,o,k] of jobs){if(CF.stop)break;done++;$('#cf-log').textContent='Generating '+done+' of '+total+' ('+(o.setName?o.setName+', ':'')+ref.id.toUpperCase()+' pose)… the first one takes longer while ComfyUI loads the models.';
       try{const r=await cfOne(ref,str,k,o);newIds.push(r.newId);const d=document.createElement('div');d.className='gtile';const im=document.createElement('img');im.src=r.url;im.style.cssText='width:100%;border-radius:8px';
@@ -2494,10 +2547,10 @@ $('#wm-size').oninput=e=>{WM.size=+e.target.value/100;wmSave();wmUI();scheduleRe
 $('#wm-op').oninput=e=>{WM.op=+e.target.value/100;wmSave();wmUI();scheduleRender();};
 $('#wm-clear').onclick=()=>{WM.img=null;LS.set('wmimg',null);wmUI();scheduleRender();};
 function sizeTag(){const v=$('#out-size').value;return v==='orig'?'':'-'+v;}
-function baseName(){const d=designs.front||designs.left||designs.right;return d?d.name.replace(/\.[^.]+$/,''):'mockup';}
+function baseName(){const d=designs.front||designs.back||designs.left||designs.right;return d?d.name.replace(/\.[^.]+$/,''):'mockup';}
 let CUR_TITLE='';
 function looksRandom(n){return !n||/^[0-9a-f-]{12,}$/i.test(n)||/^[a-z0-9]{20,}$/i.test(n)||!/[aeiou]{1}[a-z]*[aeiou]/i.test(n.replace(/[^a-z]/gi,''))&&n.length>10;}
-function modelLabel(t){let n=String(t.name||'model').replace(/\s*·\s*/g,' ');if(!/front|left|right|side/i.test(n))n+=' '+viewOf(t);return n;}
+function modelLabel(t){let n=String(t.name||'model').replace(/\s*·\s*/g,' ');if(!/front|left|right|side|behind|back/i.test(n))n+=' '+(viewOf(t)==='back'?'behind':viewOf(t));return n;}
 function outName(t){const b=baseName();const title=CUR_TITLE||(looksRandom(b)?'Mockup':b);const col=shirtHex()?(allColors().find(c=>c[1]===shirtHex())||['Custom'])[0]:(typeof XC!=='undefined'&&XC&&XC.length>1?'Black':'');
   return safeName([title,modelLabel(t),col].filter(Boolean).join(' - ')).replace(/-+/g,'-');}
 async function saveFile(filename,data){
@@ -2594,7 +2647,7 @@ $('#btn-batch').onclick=async()=>{
   if(!batchFiles.length)return;if(editMode){toast('Save or cancel the print area first.');return;}
   if(!window.JSZip){toast('Zip tool didn\'t load.');return;}
   const fronts=shown().filter(t=>!excluded.has(t.id)&&viewOf(t)==='front');
-  const sleeves=shown().filter(t=>!excluded.has(t.id)&&viewOf(t)!=='front'&&designs[viewOf(t)]);
+  const sleeves=shown().filter(t=>!excluded.has(t.id)&&isSide(t)&&designs[viewOf(t)]);
   if(!fronts.length){toast('Select at least one front photo.');return;}
   const keepD=designs.front, keepPL={...PL.front}, keepP={fold:P.fold,shade:P.shade,opacity:P.opacity}, keepSlot=slot;
   busy(true);$('#btn-batch').disabled=true;
@@ -2646,7 +2699,7 @@ $('#btn-vid').onclick=async()=>{
 /* ---------- designs list ---------- */
 function renderDlist(){
   const box=$('#dlist');if(!box)return;box.textContent='';
-  for(const k of ['front','left','right']){const d=designs[k];if(!d)continue;
+  for(const k of ['front','left','right','back']){const d=designs[k];if(!d)continue;
     const row=document.createElement('div');row.className='di'+(k===slot?' on':'');
     const im=document.createElement('img');try{im.src=d.src.toDataURL('image/png');}catch(e){}
     const nm=document.createElement('span');nm.className='nm';nm.textContent=SLOT_NAMES[k]+': '+d.name;
@@ -2682,7 +2735,7 @@ $('#mi-signout').onclick=async()=>{closeMenu();if(sb)await sb.auth.signOut();PF.
 const SB_URL='https://wxzinlczpohjqlnhshhh.supabase.co', SB_KEY='sb_publishable_hjua7l4qyu_dDs4u2ZoGjg_tCTzn5xy';
 const sb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(SB_URL,SB_KEY):null;
 const PF={shops:[],shop:null,page:1,last:1,linked:null};
-const POS2SLOT={front:'front',left_sleeve:'left',right_sleeve:'right'};
+const POS2SLOT={front:'front',left_sleeve:'left',right_sleeve:'right',back:'back'};
 function pfMsg(t,el='#pf-msg'){$(el).textContent=t||'';}
 async function pfCall(action,extra={}){
   if(!sb)throw new Error('Sign-in service didn\'t load. Check your connection and reload.');
@@ -2752,7 +2805,7 @@ async function pfFetchProduct(id,step,opts){ // loads a product's artwork and Pr
   }
   return out;}
 function pfApply(r){designs.front=designs.left=designs.right=null;
-  for(const [sl,v] of Object.entries(r.slots)){designs[sl]=v.design;Object.assign(PL[sl],v.pl);if(sl!=='front')delete PL[sl].cx;}
+  for(const [sl,v] of Object.entries(r.slots)){designs[sl]=v.design;Object.assign(PL[sl],v.pl);if(SLV(sl))delete PL[sl].cx;}
   TS.on=true;designCache.key='';}
 async function pfLoadProduct(id,btn){
   btn.disabled=true;const old=btn.textContent;btn.textContent='Loading…';
@@ -2788,7 +2841,7 @@ $('#pf-kit').onclick=async()=>{
       }catch(e){fails.push(title+' ('+(e.message||'failed')+')');}}
     if(imgs){$('#busy').textContent='Zipping…';const z=await zip.generateAsync({type:'blob'});await saveFile('listing-kits-'+new Date().toISOString().slice(0,10)+'.zip',z);}
     toast((done-fails.length)+' listing kit'+(done-fails.length===1?'':'s')+', '+imgs+' images.'+(fails.length?' Skipped: '+fails.join('; '):''),fails.length?8000:4500);
-  }finally{Object.assign(designs,keep.designs);for(const k of ['front','left','right'])PL[k]=keep.PL[k];TS.on=keep.ts;PF.linked=keep.linked;designCache.key='';setSlot(keep.slot);
+  }finally{Object.assign(designs,keep.designs);for(const k of ['front','left','right','back'])PL[k]=keep.PL[k];TS.on=keep.ts;PF.linked=keep.linked;designCache.key='';setSlot(keep.slot);
     $('#busy').textContent='Rendering…';busy(false);pfSelUI();scheduleRender();scheduleGrid();}
 };
 (()=>{const sp=$('#split');if(!sp)return;const rw=LS.get('rw',340);document.documentElement.style.setProperty('--rw',rw+'px');
@@ -2809,7 +2862,7 @@ $('#pf-kit').onclick=async()=>{
 })();
 $('#sf-on').onchange=e=>{const t=curT();if(!t)return;const m=LS.get('sidefront',{});if(e.target.checked)m[t.id]=1;else{delete m[t.id];const tm=LS.get('turned',{});delete tm[t.id];LS.set('turned',tm);}LS.set('sidefront',m);scheduleRender();scheduleGrid();};
 $('#tc-on').onchange=e=>{const t=curT();if(!t)return;const m=LS.get('turned',{});if(e.target.checked){m[t.id]=1;const f=LS.get('sidefront',{});f[t.id]=1;LS.set('sidefront',f);toast('Front design now drawn as a turned front view. Click it to move or resize, use the Turn slider to match her angle, then Lock print areas.',6000);}else delete m[t.id];LS.set('turned',m);scheduleRender();scheduleGrid();};
-setInterval(()=>{const t=curT(),r=$('#sf-row');if(!t||!r)return;const side=viewOf(t)!=='front';r.style.display=side?'':'none';if(side){$('#sf-on').checked=sideFrontOn(t)||turnedOn(t);$('#tc-on').checked=turnedOn(t);}},400);
+setInterval(()=>{const t=curT(),r=$('#sf-row');if(!t||!r)return;const side=isSide(t);r.style.display=side?'':'none';if(side){$('#sf-on').checked=sideFrontOn(t)||turnedOn(t);$('#tc-on').checked=turnedOn(t);}},400);
 // slot switcher on the Adjust tab mirrors the one under Your designs
 document.querySelectorAll('#pl-slots button').forEach(b=>b.onclick=()=>{const o=document.querySelector('#slots button[data-slot='+b.dataset.ps+']');if(o)o.click();});
 setInterval(()=>{const on=(document.querySelector('#slots button.on')||{}).dataset;document.querySelectorAll('#pl-slots button').forEach(b=>b.classList.toggle('on',!!on&&b.dataset.ps===on.slot));},400);
@@ -2829,7 +2882,7 @@ $('#pf-push').onclick=async()=>{
   if(!TS.on){toast('Turn on True-to-size first, so the size and position are in real units.');return;}
   if(!await confirmDlg('Update “'+L.title+'” in Printify?','This changes the design size, position and rotation on the live Printify product to match the studio. Needs the products.write scope on your token.','Update Printify'))return;
   const changes=L.parts.map(pt=>{const pl=PL[pt.slot],scale=pl.inches*300/pt.area.width,c={position:pt.position,image_id:pt.image_id,scale,angle:Math.round((pl.rot||0)*10)/10};
-    if(pt.slot==='front'){const hPx=pl.inches*300*pt.imgH/pt.imgW;c.x=0.5+(pl.cx||0)*300/pt.area.width;c.y=((pl.top||0)*300+hPx/2)/pt.area.height;}return c;});
+    if(CHEST(pt.slot)){const hPx=pl.inches*300*pt.imgH/pt.imgW;c.x=0.5+(pl.cx||0)*300/pt.area.width;c.y=((pl.top||0)*300+hPx/2)/pt.area.height;}return c;});
   try{await pfCall('update_placement',{shop_id:L.shop_id,product_id:L.product_id,changes});toast('Printify product updated.');}
   catch(e){toast(e.status===502&&/403|scope/i.test(e.message)?'Printify refused the update. Your token needs the products.write scope.':e.message,6000);}
 };
@@ -2878,7 +2931,7 @@ async function cloudPull(){if(!CS.uid||!sb)return;CS.lastPull=Date.now();
 async function applyCloudState(){OVM=null;SHIRT=null;colorPacks.clear();smallPacks.clear();shirtUI();fitRes.clear();Object.assign(TS,LS.get('ts',{}));
   excluded.clear();for(const id of LS.get('excluded',[]))excluded.add(id);
   Object.assign(WM,LS.get('wm',{}));const wi=LS.get('wmimg',null);WM.img=wi?await loadImage(wi).catch(()=>null):null;wmUI();
-  await reload();for(const v of ['front','left','right'])if(designs[v])loadPlacement(v);bindSlot(slot);syncSliders();tsUI();renderThumbs();scheduleRender();scheduleGrid();}
+  await reload();for(const v of ['front','left','right','back'])if(designs[v])loadPlacement(v);bindSlot(slot);syncSliders();tsUI();renderThumbs();scheduleRender();scheduleGrid();}
 async function cloudLogin(ses){const uid=ses&&ses.user?ses.user.id:null;if(uid===CS.uid)return;CS.uid=uid;if(!uid){CS.state='off';syncUI();return;}
   try{await cloudPull();}catch(e){CS.state='error';syncUI();}
   mdlSync();}
@@ -3064,15 +3117,14 @@ pfRefreshAuth();
 $('#mp-up-close').onclick=()=>{$('#mp-up').style.display='none';};
 $('#mp-up-file').onchange=e=>{const n=e.target.files.length;$('#mp-up-label').textContent=n?(n===1?e.target.files[0].name:n+' photos chosen'):'Choose photos';$('#mp-up-go').disabled=!n;};
 $('#mp-up-go').onclick=async()=>{const fs=[...$('#mp-up-file').files];if(!fs.length)return;const b=$('#mp-up-go');b.disabled=true;
-  const sex=$('#mp-up-sex').value,facing=$('#mp-up-facing').value||null;let last=null,bad=0;
+  const sex=$('#mp-up-sex').value,fv=$('#mp-up-facing').value||null,facing=fv==='behind'?null:fv,upView=fv==='behind'?'back':'front';let last=null,bad=0;
   for(let i=0;i<fs.length;i++){b.textContent=`Adding ${i+1} of ${fs.length}…`;
-    try{last=await addTemplate(fs[i],fs[i].name.replace(/\.[^.]+$/,'').slice(0,60),'tee','front',{sex,facing,quiet:true});}catch(e){bad++;}}
+    try{last=await addTemplate(fs[i],fs[i].name.replace(/\.[^.]+$/,'').slice(0,60),'tee',upView,{sex,facing,quiet:true});}catch(e){bad++;}}
   b.textContent='Upload';$('#mp-up-file').value='';$('#mp-up-label').textContent='Choose photos';$('#mp-up').style.display='none';
   if(last){curId=last;renderThumbs();scheduleRender();}
   toast((fs.length-bad)+' photo'+(fs.length-bad===1?'':'s')+' added'+(bad?`, ${bad} couldn't be read`:'')+'. Check the print area on each one.',4500);};
 $('#btn-restore').onclick=()=>restoreHidden();
-$$('#mp-filter button[data-mf]').forEach(b=>b.onclick=()=>{mpFilter=b.dataset.mf;renderList();});
-$$('#mp-filter button[data-mdir]').forEach(b=>b.onclick=()=>{mpDir=b.dataset.mdir;renderList();});
+$('#mf-gender').onchange=e=>{mpFilter=e.target.value;renderList();};$('#mf-angle').onchange=e=>{mpDir=e.target.value;renderList();};$('#mf-hidden').onclick=()=>{mpHid=!mpHid;renderList();};
 $('#vw-close').onclick=viewClose;
 $('#vw-del').onclick=async()=>{const i=templates.findIndex(x=>x.id===VW);if(i<0)return;const t=templates[i],nx=templates[i+1]||templates[i-1];
   if(await removeTpl(t)){if(nx&&templates.some(x=>x.id===nx.id)){VW=nx.id;viewShow();}else viewClose();}};$('#vw-prev').onclick=()=>viewStep(-1);$('#vw-next').onclick=()=>viewStep(1);
@@ -3125,8 +3177,9 @@ function go(tab){$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t
 $$('nav button').forEach(b=>b.onclick=()=>{if(editMode&&b.dataset.tab!=='studio')cancelEdit();go(b.dataset.tab);});
 $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 function studioFilterChanged(){const s=shown();if(s.length&&!s.some(t=>t.id===curId)){if(editMode)cancelEdit();curId=s[0].id;scheduleRender();}renderThumbs();if(gridOn)renderGrid();try{updateDlCount();}catch(e){}}
-$$('#kind-filter button[data-kind]').forEach(b=>b.onclick=()=>{kindFilter=b.dataset.kind;$$('#kind-filter button[data-kind]').forEach(x=>x.classList.toggle('on',x===b));studioFilterChanged();});
-$$('#kind-filter button[data-dir]').forEach(b=>b.onclick=()=>{dirFilter=b.dataset.dir;$$('#kind-filter button[data-dir]').forEach(x=>x.classList.toggle('on',x===b));studioFilterChanged();});
+$('#f-gender').onchange=e=>{kindFilter=e.target.value;studioFilterChanged();};
+$('#f-angle').onchange=e=>{dirFilter=e.target.value;studioFilterChanged();};
+$('#f-view').onchange=e=>setGrid(e.target.value==='grid');
 window.addEventListener('resize',()=>{if(editMode)scheduleRender();});
 
 setSlot('front');renderAll();initStore();
