@@ -213,6 +213,8 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
       <button data-go="templates">Model photos</button>
     </div>
   </div>
+  <div id="gpe-bar" style="display:none;margin:0 0 10px;padding:10px 12px;border:1px solid var(--accent);border-radius:10px;align-items:center;gap:10px;flex-wrap:wrap">
+    <span class="small" id="gpe-txt"></span><span style="flex:1"></span><button class="small primary" id="gpe-back">Back to group photo</button></div>
   <div id="studio-main" class="studio" style="display:none">
     <div class="split edge" id="edgeL" title="Drag to widen the studio · double-click for full width"></div>
     <div id="pane-left">
@@ -490,7 +492,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
     <div class="card" style="padding:12px">
       <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">People</h2>
         <div class="row small" style="gap:6px"><button class="small" id="gp-find" disabled title="Find each person's chest automatically">Find people</button><button class="small" id="gp-add" disabled>+ Add</button></div></div>
-      <label class="row small" style="gap:6px;margin-bottom:8px" title="Hides the design where hair, arms or the background cross the box"><input type="checkbox" id="gp-keep" checked> Keep designs on the shirts</label>
+      <button class="small" id="gp-auto" style="margin-bottom:8px" title="Hides the design wherever hair, arms or the background cross a shirt, for every person" disabled>Auto-hide on everyone</button>
       <div id="gp-people" class="small muted">No photo yet.</div>
       <div id="gp-edit" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--line,#333)">
         <div class="row" style="justify-content:space-between;align-items:center"><strong id="gp-who">Person 1</strong><button class="small danger" id="gp-rm">Remove person</button></div>
@@ -498,8 +500,8 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           <label class="file small" style="margin:0"><input type="file" id="gp-dfile" accept="image/png,image/webp,image/jpeg"><strong>Upload design</strong></label>
           <button class="small" id="gp-lib">From library</button><button class="small" id="gp-studio" title="Use the front design loaded in the Studio">Studio's front design</button>
         </div>
-        <label class="row small" style="gap:6px">Size <input type="range" id="gp-size" min="40" max="120" value="85" style="flex:1"></label>
-        <label class="row small" style="gap:6px">Up / down <input type="range" id="gp-y" min="-20" max="45" value="10" style="flex:1"></label>
+        <button class="primary" id="gp-studio-edit" style="width:100%">Edit this person in the Studio</button>
+        <p class="small muted" style="margin:4px 0 0">Size, position, rotation, warp, the hide brush, edge lines and undo all work there, one person at a time.</p>
         <div class="row small" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="small" id="gp-all">Use this design on everyone</button><button class="small" id="gp-clear">No design</button></div>
       </div>
       <div class="row small" style="gap:6px;margin-top:12px;flex-wrap:wrap"><button class="small" id="gp-rename" disabled>Rename photo</button><button class="small danger" id="gp-del" disabled>Delete photo</button></div>
@@ -944,7 +946,7 @@ function sideFrontArea(t){const auto=turnedOn(t)?turnedQuad(t):t.chestQ;const ow
   if(!own)return auto?{q:auto,areaIn:turnedOn(t)?t.turnAreaIn:t.chestAreaIn}:null;
   const A=t._asp||.8,wd=q=>Math.hypot((q[1].x-q[0].x)*A,q[1].y-q[0].y),xs=(t.quad||[]).map(p=>p.x*A),qw=xs.length?Math.max(...xs)-Math.min(...xs):0;
   return {q:own,areaIn:qw>0?wd(own)/(qw/sideSleeveIn(t)):(auto?(turnedOn(t)?t.turnAreaIn:t.chestAreaIn):14)};}
-function layersOf(t){const v=viewOf(t);
+function layersOf(t){if(t.vt)return [['front',t.quad,t.arc||0]];const v=viewOf(t);
   if(v==='back')return [['back',t.quad,t.arc||0]];
   if(v!=='front'){const f=sideFrontOn(t)?sideFrontArea(t):null;if(f){t._sfIn=f.areaIn;return [['front',f.q,0],[v,t.quad,t.arc]];}return [[v,t.quad,t.arc]];}
   const L=[['front',t.quad,t.arc]];for(const s of ['left','right']){if(t._farHide&&t._farHide[s]&&!isManual(t,s))continue;const q=areaOf(t,s);if(q)L.push([s,q,.12]);}return L;}
@@ -1433,7 +1435,7 @@ function openIDB(name,store,key){name=name||'mockup-studio';store=store||'templa
 let cdb=null,IDB_LOCKED=false; // shirt color photos live in their own small database
 function idbTx(mode,fn,store){store=store||'templates';const db=store==='colors'?cdb:idb;return new Promise((res,rej)=>{if(!db)return rej(new Error('nostore'));const tx=db.transaction(store,mode);const r=fn(tx.objectStore(store));tx.oncomplete=()=>res(r&&r.result);tx.onerror=()=>rej(tx.error);});}
 const colTx=(mode,fn)=>idbTx(mode,fn,'colors');
-async function tplPatch(id,patch){const r=await idbTx('readonly',st=>st.get(id));if(!r)return;await idbTx('readwrite',st=>st.put({...r,...patch,updatedAt:Date.now()}));mdlQueue(id);}
+async function tplPatch(id,patch){if(String(id).includes('~'))return;const r=await idbTx('readonly',st=>st.get(id));if(!r)return;await idbTx('readwrite',st=>st.put({...r,...patch,updatedAt:Date.now()}));mdlQueue(id);}
 function tplSrc(t){ if(localImgs.has(t.id))return localImgs.get(t.id); return t.file; }
 async function tplImage(t){ if(imgCache.has(t.id))return imgCache.get(t.id); const img=await loadImage(tplSrc(t)); imgCache.set(t.id,img); return img; }
 async function viewPack(t){const col=shirtHex();if(!col)return previewPack(t);const k=t.id+col;if(colorPacks.has(k))return colorPacks.get(k);
@@ -1443,13 +1445,15 @@ function defaultQuad(kind){
   const x0=kind==='hoodie'?.34:.32, x1=kind==='hoodie'?.66:.68, y0=kind==='hoodie'?.33:.3, y1=kind==='hoodie'?.6:.64;
   return [{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}];
 }
-const curT=()=>templates.find(t=>t.id===curId)||null;
+/* group-photo people opened in the Studio: each person is a photo of its own here, so every Studio tool works on them */
+const GPE={on:false,gid:null,vts:[],cur:null,d:new Map(),keep:null,busy:null};
+const curT=()=>(GPE.on&&GPE.vts.find(t=>t.id===curId))||templates.find(t=>t.id===curId)||null;
 /* which way a photo's body is turned: 'left' / 'right' (toward that edge of the photo), 'straight' (facing the camera), or null (old side views).
    Saved facing first, then the one found when the photo was fitted, then the generator's name ("turned left"). */
 function faceDir(t){if(viewOf(t)==='back')return 'behind';return t.dirOv||autoDir(t);}
 function autoDir(t){const f=t.facing||t._facing;if(f==='left'||f==='right')return f;const m=/turned (left|right)/i.exec(t.name||'');if(m)return m[1].toLowerCase();return viewOf(t)==='front'?'straight':null;}
 function dirMatch(t,d){return d==='all'||faceDir(t)===d;}
-function shown(){return templates.filter(t=>dirMatch(t,dirFilter)).filter(t=>kindFilter==='all'||(kindFilter==='mine'?!t.builtin:kindFilter==='sleeves'?isSide(t):kindFilter==='hoodie'?t.kind==='hoodie':(t.group===kindFilter||t.sex===kindFilter)));}
+function shown(){if(GPE.on)return GPE.vts;return templates.filter(t=>dirMatch(t,dirFilter)).filter(t=>kindFilter==='all'||(kindFilter==='mine'?!t.builtin:kindFilter==='sleeves'?isSide(t):kindFilter==='hoodie'?t.kind==='hoodie':(t.group===kindFilter||t.sex===kindFilter)));}
 function setStoreStatus(msg){$('#store-status').textContent=msg;}
 let builtins=[];
 async function initStore(){
@@ -1504,6 +1508,7 @@ async function saveArea(t,s,quad){
 }
 async function saveQuad(t,quad){
   t.quad=quad.map(p=>({x:+p.x.toFixed(4),y:+p.y.toFixed(4)}));
+  if(t.vt){const g=GP.list.find(x=>x.id===t.gid),pp=g&&g.people.find(p=>gpVid(g,p)===t.id);if(pp){pp.q=t.quad;await gpSave(g);}return;}
   if(viewOf(t)==='front'){fitRes.delete(t.id);t._fitted=false;}
   if(t.builtin){const q=LS.get('quads',{});q[t.id]=t.quad;LS.set('quads',q);t.custom=true;}
   else{t.manual={...(t.manual||{}),[viewOf(t)==='front'?'front':viewOf(t)]:true};
@@ -1592,6 +1597,7 @@ function scheduleRender(){ if(rafPending)return; rafPending=true; requestAnimati
 let slotPhoto=null;
 async function renderView(){try{undoUI();}catch(e){}
   const t=curT(); if(!t)return;
+  if(t.vt){gpeBar();if(await gpeSync(t))return;}
   if(Z.id!==t.id){Z.id=t.id;if(Z.s>1){Z.s=1;zoomApply();}}
   let pack; try{pack=await previewPack(t);await ensureFit(t);}catch(e){toast('Couldn\'t load that photo.');return;}
   if(Z.hi)try{pack=await hiPack(t);}catch(e){}
@@ -3227,7 +3233,7 @@ function gpSave(g){g.updatedAt=Date.now();gpQueue(g.id);return gpTx('readwrite',
 /* sync: group photos and their designs follow your login (Supabase table group_photos, files under <you>/g/ in the models bucket) */
 const GS={busy:false,again:false,timers:new Map()};
 const gpNewId=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-function gpMeta(g){return {name:g.name,thumb:g.thumb,keep:g.keep,createdAt:g.createdAt,found:g.found||0,people:g.people.map(p=>({q:p.q,size:p.size,y:p.y,d:p.d?{id:p.d.id,name:p.d.name,path:p.d.path||null}:null}))};}
+function gpMeta(g){return {name:g.name,thumb:g.thumb,keep:g.keep,createdAt:g.createdAt,found:g.found||0,people:g.people.map(p=>({id:gpPid(p),q:p.q,size:p.size,y:p.y,d:p.d?{id:p.d.id,name:p.d.name,path:p.d.path||null}:null}))};}
 function gpQueue(id){if(!CS.uid||!sb)return;clearTimeout(GS.timers.get(id));GS.timers.set(id,setTimeout(async()=>{GS.timers.delete(id);try{const g=await gpTx('readonly',s=>s.get(id));if(g)await gpPush(g);}catch(e){console.warn('group sync',e);}},900));}
 async function gpPush(g){const path=CS.uid+'/g/'+g.id+'.jpg';let dirty=false;
   if(!g.cloud){const up=await sb.storage.from('models').upload(path,g.blob,{upsert:true,contentType:'image/jpeg'});if(up.error)throw up.error;g.cloud=1;dirty=true;}
@@ -3247,7 +3253,7 @@ async function gpSync(){if(!CS.uid||!sb)return;if(GS.busy){GS.again=true;return;
       if(r.deleted){if(l){await gpTx('readwrite',st=>st.delete(r.id));changed=true;}continue;}
       const lt=l?(l.updatedAt||l.createdAt||0):0;
       if(!l||rt>lt+1000){const blob=l?l.blob:await dl(r.path);if(!blob)continue;const have=new Map();(l?l.people:[]).forEach(p=>{if(p.d&&p.d.id&&p.d.blob)have.set(p.d.id,p.d.blob);});
-        const people=[];for(const p of (r.meta.people||[])){let d=null;if(p.d){let b=have.get(p.d.id);if(!b&&p.d.path){b=await dl(p.d.path);if(b)have.set(p.d.id,b);}if(b)d={id:p.d.id,name:p.d.name,path:p.d.path,blob:b};}people.push({q:p.q,size:p.size,y:p.y,d});}
+        const people=[];for(const p of (r.meta.people||[])){let d=null;if(p.d){let b=have.get(p.d.id);if(!b&&p.d.path){b=await dl(p.d.path);if(b)have.set(p.d.id,b);}if(b)d={id:p.d.id,name:p.d.name,path:p.d.path,blob:b};}people.push({id:p.id,q:p.q,size:p.size,y:p.y,d});}
         await gpTx('readwrite',st=>st.put({id:r.id,name:r.meta.name||'Group photo',thumb:r.meta.thumb||'',keep:r.meta.keep!==false,createdAt:r.meta.createdAt||rt,found:r.meta.found||1,people,blob,cloud:1,updatedAt:rt}));changed=true;}
       else if(lt>rt+1000)await gpPush(l);}
     for(const l of local)if(!rm.has(l.id)&&!LS.get('gpdel',[]).includes(l.id))await gpPush(l);
@@ -3290,24 +3296,25 @@ function gpDraw(ctx,out,showBoxes){ctx.putImageData(out,0,0);if(!showBoxes)retur
   g.people.forEach((p,i)=>{const on=i===GP.sel;ctx.lineWidth=Math.max(2,W/500);ctx.strokeStyle=on?'#f97316':'rgba(255,255,255,.75)';ctx.setLineDash(on?[]:[8,6]);ctx.beginPath();p.q.forEach((pt,k)=>k?ctx.lineTo(pt.x*W,pt.y*H):ctx.moveTo(pt.x*W,pt.y*H));ctx.closePath();ctx.stroke();ctx.setLineDash([]);
     const r=Math.max(5,W/220);if(on)for(const pt of p.q){ctx.fillStyle='#f97316';ctx.beginPath();ctx.arc(pt.x*W,pt.y*H,r,0,7);ctx.fill();}
     ctx.font=`600 ${Math.max(12,W/70)}px system-ui`;ctx.fillStyle=on?'#f97316':'#fff';ctx.fillText(String(i+1),p.q[0].x*W+4,p.q[0].y*H-6);});}
-async function gpCompose(pack,mask){const g=gpCur(),out=new ImageData(new Uint8ClampedArray(pack.data),pack.w,pack.h);if(!g)return out;
-  const keepD=designs.front,keepSlot=slot,c=document.createElement('canvas');c.width=pack.w;c.height=pack.h;const ctx=c.getContext('2d');
-  try{for(const p of g.people){const d=await gpDesign(p);if(!d)continue;designs.front=d;designCache.key='';GUARD=false;curFlat=false;CAPTURN=false;curTurn=0;
-      const before=mask&&g.keep!==false?new Uint8ClampedArray(out.data):null;
-      withSlot('front',()=>{P.size=p.size;P.y=p.y;P.x=0;P.rot=0;P.curve=0;composite(pack,p.q,ctx,.12,out,12,null);});
-      if(before){const M=mask.clothes,W=pack.w,H=pack.h,xs=p.q.map(v=>v.x),ys=p.q.map(v=>v.y),x0=Math.max(0,Math.floor(Math.min(...xs)*W)-2),x1=Math.min(W,Math.ceil(Math.max(...xs)*W)+2),y0=Math.max(0,Math.floor(Math.min(...ys)*H)-2),y1=Math.min(H,Math.ceil(Math.max(...ys)*H)+2);
-        for(let y=y0;y<y1;y++){const my=Math.min(M.h-1,Math.floor(y*M.h/H));for(let x=x0;x<x1;x++){const mx=Math.min(M.w-1,Math.floor(x*M.w/W));if(M.f[my*M.w+mx]<.5){const k=(y*W+x)*4;out.data[k]=before[k];out.data[k+1]=before[k+1];out.data[k+2]=before[k+2];}}}}}}
-  finally{designs.front=keepD;designCache.key='';bindSlot(keepSlot);}return out;}
+/* the photo with every person's design drawn (one person can be skipped), each with its own Studio settings, brush and auto-hide */
+async function gpChain(g,skipId,max){const img=await fileToImage(g.blob);let src=img;const keep={front:designs.front,left:designs.left,right:designs.right,back:designs.back},ks=slot;
+  try{designs.left=designs.right=designs.back=null;
+    for(let i=0;i<g.people.length;i++){const p=g.people[i],vt=gpVT(g,i);if(vt.id===skipId)continue;const d=GPE.on&&GPE.gid===g.id&&GPE.d.has(vt.id)?GPE.d.get(vt.id):await gpDesign(p);if(!d)continue;
+      designs.front=d;designCache.key='';const pack=makePack(src,max,null,true);const c=document.createElement('canvas');c.width=pack.w;c.height=pack.h;renderTo(pack,vt,c.getContext('2d'));src=c;}}
+  finally{Object.assign(designs,keep);designCache.key='';bindSlot(ks);}
+  if(src===img){const c=document.createElement('canvas');const [w,h]=fitSize(img.naturalWidth,img.naturalHeight,max);c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);src=c;}
+  else if(Math.max(src.width,src.height)>max){const [w,h]=fitSize(src.width,src.height,max);src=drawScaled(src,w,h);}
+  return src;}
 let gpT=0;function gpRender(){clearTimeout(gpT);gpT=setTimeout(async()=>{const g=gpCur(),cv=$('#gp-view');if(!g||!GP.pack)return;cv.width=GP.pack.w;cv.height=GP.pack.h;
-  const out=await gpCompose(GP.pack,GP.mask);gpDraw(cv.getContext('2d'),out,true);},30);}
+  const src=await gpChain(g,null,Math.max(GP.pack.w,GP.pack.h));const x=cv.getContext('2d');x.drawImage(src,0,0,cv.width,cv.height);gpDraw(x,x.getImageData(0,0,cv.width,cv.height),true);},60);}
 function gpUI(){const g=gpCur();$('#gp-empty').style.display=g?'none':'';$('#gp-stage').style.display=g?'':'none';
-  for(const id of ['gp-dl','gp-find','gp-add','gp-rename','gp-del'])$('#'+id).disabled=!g;$('#gp-keep').checked=!g||g.keep!==false;
+  for(const id of ['gp-dl','gp-find','gp-add','gp-rename','gp-del','gp-auto'])$('#'+id).disabled=!g;
   const L=$('#gp-list');L.textContent='';for(const x of GP.list){const b=document.createElement('button');b.className='thumb'+(x.id===GP.cur?' on':'');const im=document.createElement('img');im.src=x.thumb||'';im.alt='';const sp=document.createElement('span');sp.textContent=x.name;b.append(im,sp);b.onclick=()=>gpOpen(x.id);L.append(b);}
   const P2=$('#gp-people');P2.textContent='';if(!g){P2.textContent='No photo yet.';$('#gp-edit').style.display='none';return;}
   if(!g.people.length){P2.textContent='No people marked yet. Press Find people, or + Add and drag the box onto a chest.';$('#gp-edit').style.display='none';return;}
   g.people.forEach((p,i)=>{const r=document.createElement('button');r.className='pill'+(i===GP.sel?' on':'');r.style.margin='0 6px 6px 0';r.textContent=(i+1)+' · '+(p.d?p.d.name.replace(/\.[^.]+$/,'').slice(0,18):'no design');r.onclick=()=>{GP.sel=i;gpUI();gpRender();};P2.append(r);});
   if(GP.sel>=g.people.length)GP.sel=g.people.length-1;const p=g.people[GP.sel];$('#gp-edit').style.display='';$('#gp-who').textContent='Person '+(GP.sel+1);
-  $('#gp-size').value=Math.round(p.size*100);$('#gp-y').value=Math.round(p.y*100);$('#gp-all').disabled=$('#gp-clear').disabled=!p.d;}
+  $('#gp-all').disabled=$('#gp-clear').disabled=!p.d;}
 async function gpSetDesign(file,all){const g=gpCur();if(!g||!g.people.length)return;try{await loadDesignFile(file);}catch(e){toast('Couldn\'t read that design.');return;}
   const d={id:gpNewId(),name:file.name||'design.png',blob:file};(all?g.people:[g.people[GP.sel]]).forEach(p=>p.d=d);await gpSave(g);gpUI();gpRender();}
 /* pointer: pick, move, reshape */
@@ -3332,19 +3339,51 @@ $('#gp-studio').onclick=async()=>{const d=designs.front;if(!d||!d.orig){toast('L
 $('#gp-lib').onclick=()=>{window.LIBG=f=>gpSetDesign(f,false);libOpen();};
 $('#gp-all').onclick=async()=>{const g=gpCur();if(!g)return;const d=g.people[GP.sel].d;if(!d)return;g.people.forEach(p=>p.d=d);await gpSave(g);gpUI();gpRender();};
 $('#gp-clear').onclick=async()=>{const g=gpCur();if(!g)return;g.people[GP.sel].d=null;await gpSave(g);gpUI();gpRender();};
-$('#gp-size').oninput=e=>{const g=gpCur();if(!g||!g.people[GP.sel])return;g.people[GP.sel].size=+e.target.value/100;gpRender();};
-$('#gp-y').oninput=e=>{const g=gpCur();if(!g||!g.people[GP.sel])return;g.people[GP.sel].y=+e.target.value/100;gpRender();};
-$('#gp-size').onchange=$('#gp-y').onchange=()=>{const g=gpCur();if(g)gpSave(g);};
-$('#gp-keep').onchange=e=>{const g=gpCur();if(!g)return;g.keep=e.target.checked;gpSave(g);gpRender();};
 $('#gp-rename').onclick=async()=>{const g=gpCur();if(!g)return;const n=prompt('Name this group photo',g.name);if(!n)return;g.name=n.trim().slice(0,60);await gpSave(g);gpUI();};
 $('#gp-del').onclick=async()=>{const g=gpCur();if(!g)return;if(!await confirmDlg('Delete “'+g.name+'”?','The group photo and its design choices are removed from this browser.'))return;
   await gpTx('readwrite',s=>s.delete(g.id)).catch(()=>{});GP.list=GP.list.filter(x=>x.id!==g.id);if(CS.uid){const d=LS.get('gpdel',[]);d.push(g.id);LS.set('gpdel',d);gpSync();}GP.cur=null;gpUI();if(GP.list.length)gpOpen(GP.list[0].id);};
 $('#gp-dl').onclick=async()=>{const g=gpCur();if(!g||!GP.img)return;if(!g.people.some(p=>p.d)){toast('Pick a design for at least one person first.');return;}
-  busy(true);try{const pack=makePack(GP.img,2400,null,true);let mask=null;if(g.keep!==false){try{mask=await gpMask(pack);}catch(e){}}
-    const out=await gpCompose(pack,mask);const c=document.createElement('canvas');c.width=pack.w;c.height=pack.h;c.getContext('2d').putImageData(out,0,0);
-    await saveFile(safeName(g.name)+'-group.jpg',await canvasBlob(c,'image/jpeg',.92));}catch(e){toast('Export failed.');}finally{busy(false);}};
+  busy(true);try{const c=await gpChain(g,null,Math.min(4000,Math.max(2400,GP.img.naturalWidth,GP.img.naturalHeight)));await saveFile(safeName(g.name)+'-group.jpg',await canvasBlob(c,'image/jpeg',.92));}catch(e){toast('Export failed.');}finally{busy(false);}};
+
+/* ---- group people in the Studio ---- */
+function gpPid(p){if(!p.id)p.id='p'+Math.random().toString(36).slice(2,8);return p.id;}
+function gpVid(g,p){return g.id+'~'+gpPid(p);}
+function gpVT(g,i){const p=g.people[i],id=gpVid(g,p);const old=GPE.vts.find(t=>t.id===id);if(old){old.quad=p.q;old.pi=i;old.name=g.name+' · Person '+(i+1);return old;}
+  if(!occAuto.has(id))occAuto.set(id,null);
+  return {id,vt:true,gid:g.id,pi:i,name:g.name+' · Person '+(i+1),kind:'tee',view:'front',quad:p.q,arc:0,builtin:false,scene:null,sex:null,facing:null,manual:{front:true},_fitted:true,createdAt:0};}
+function gpeDrop(id){const u=localImgs.get(id);if(u&&String(u).startsWith('blob:'))URL.revokeObjectURL(u);localImgs.delete(id);imgCache.delete(id);packCache.delete(id);
+  for(const k of [...colorPacks.keys()])if(String(k).startsWith(id))colorPacks.delete(k);for(const k of [...smallPacks.keys()])if(String(k).startsWith(id))smallPacks.delete(k);}
+function gpeBar(){const b=$('#gpe-bar');if(!GPE.on){b.style.display='none';return;}const g=GP.list.find(x=>x.id===GPE.gid),t=curT();
+  b.style.display='flex';$('#gpe-txt').textContent='Group photo “'+(g?g.name:'')+'”: editing Person '+((t&&t.vt?t.pi:0)+1)+' of '+GPE.vts.length+'. Pick another person in the photo list. Every Studio tool works here.';}
+/* keep the open person's design in step with the Studio, and draw everyone else under them */
+async function gpeKeepDesign(id){const t=GPE.vts.find(x=>x.id===id),g=t&&GP.list.find(x=>x.id===t.gid);if(!g)return;const p=g.people.find(pp=>gpVid(g,pp)===id);if(!p)return;
+  const d=designs.front;if(GPE.d.get(id)===d)return;GPE.d.set(id,d||null);
+  if(!d)p.d=null;else{const b=await canvasBlob(d.orig,'image/png');p.d={id:gpNewId(),name:(d.name||'design').replace(/\.[^.]+$/,'')+'.png',blob:b,key:'k'+Date.now()};GP.dcache.set(p.d.key,Promise.resolve(d));}
+  await gpSave(g);}
+async function gpeSync(t){if(GPE.busy)return true;
+  if(GPE.cur===t.id){if(designs.front!==GPE.d.get(t.id))gpeKeepDesign(t.id);return false;}
+  GPE.busy=(async()=>{if(GPE.cur&&GPE.cur!==t.id)await gpeKeepDesign(GPE.cur);
+    const g=GP.list.find(x=>x.id===t.gid);designs.front=GPE.d.get(t.id)||null;designCache.key='';GPE.cur=t.id;try{setSlot('front');}catch(e){}
+    gpeDrop(t.id);if(g){const c=await gpChain(g,t.id,2400);localImgs.set(t.id,URL.createObjectURL(await canvasBlob(c,'image/jpeg',.95)));}})();
+  try{await GPE.busy;}finally{GPE.busy=null;}scheduleRender();return true;}
+async function gpEdit(i){const g=gpCur();if(!g||!g.people[i])return;
+  if(!GPE.on)GPE.keep={front:designs.front,left:designs.left,right:designs.right,back:designs.back,cur:curId};
+  GPE.on=true;GPE.gid=g.id;GPE.vts=g.people.map((p,k)=>gpVT(g,k));GPE.d.clear();GPE.cur=null;
+  for(let k=0;k<g.people.length;k++)GPE.d.set(GPE.vts[k].id,await gpDesign(g.people[k]));
+  for(const v of GPE.vts){gpeDrop(v.id);localImgs.set(v.id,URL.createObjectURL(g.blob));}designs.left=designs.right=designs.back=null;
+  curId=GPE.vts[i].id;go('studio');renderThumbs();scheduleRender();}
+async function gpeExit(){if(!GPE.on)return;if(GPE.cur)await gpeKeepDesign(GPE.cur);const k=GPE.keep||{};for(const v of GPE.vts)gpeDrop(v.id);
+  GPE.on=false;GPE.vts=[];GPE.cur=null;GPE.d.clear();designs.front=k.front||null;designs.left=k.left||null;designs.right=k.right||null;designs.back=k.back||null;designCache.key='';
+  curId=k.cur&&templates.some(t=>t.id===k.cur)?k.cur:(shown()[0]||{}).id;$('#gpe-bar').style.display='none';try{setSlot('front');}catch(e){}renderThumbs();scheduleRender();}
+$('#gpe-back').onclick=async()=>{const gid=GPE.gid;await gpeExit();go('group');if(gid)gpOpen(gid);};
+$('#gp-studio-edit').onclick=()=>gpEdit(GP.sel);
+$('#gp-view').addEventListener('dblclick',()=>{const g=gpCur();if(g&&g.people[GP.sel])gpEdit(GP.sel);});
+$('#gp-auto').onclick=async()=>{const g=gpCur();if(!g||!g.people.length)return;const b=$('#gp-auto');b.disabled=true;b.textContent='Hiding…';
+  try{await loadSeg();const raw=await fileToImage(g.blob);let n=0;for(let i=0;i<g.people.length;i++){const vt=gpVT(g,i);imgCache.set(vt.id,raw);try{n+=await segHide(vt);}finally{imgCache.delete(vt.id);}}
+    toast(n?'Hidden where hair, arms or background cross the shirts. Fix spots with the brush in the Studio.':'Nothing needed hiding.');gpRender();}
+  catch(e){toast('Couldn\'t load the shirt finder.');}finally{b.disabled=false;b.textContent='Auto-hide on everyone';}};
 let gpStarted=false;async function gpStart(){if(gpStarted)return;gpStarted=true;await gpLoadAll();if(GP.list.length)gpOpen(GP.list[0].id);else gpUI();gpSync();}
-function go(tab){if(tab==='group')setTimeout(gpStart,0);$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));$$('.tab').forEach(s=>s.classList.toggle('on',s.id==='tab-'+tab));if(tab==='blanks'){cfRenderPoses();if(!CF.ok)cfCheck();}
+function go(tab){if(tab==='group'){if(GPE.on){const gid=GPE.gid;gpeExit().then(()=>{if(gid&&gpStarted)gpOpen(gid);});}setTimeout(gpStart,0);}$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));$$('.tab').forEach(s=>s.classList.toggle('on',s.id==='tab-'+tab));if(tab==='blanks'){cfRenderPoses();if(!CF.ok)cfCheck();}
   if(tab==='studio'){scheduleRender();requestAnimationFrame(sizePanes);}}
 $$('nav button').forEach(b=>b.onclick=()=>{if(editMode&&b.dataset.tab!=='studio')cancelEdit();go(b.dataset.tab);});
 $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
