@@ -1,4 +1,4 @@
-# Mockup Studio
+# Fit & Print (Mockup Studio)
 
 Put your exact design files on photos of models in blank shirts and hoodies. The design is warped to the print area, follows the fabric folds and picks up the fabric shading. It is never redrawn by AI.
 

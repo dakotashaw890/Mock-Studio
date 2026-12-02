@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mockup Studio</title>
+<title>Fit &amp; Print</title>
+<link rel="icon" href="brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="brand/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="brand/icon-192.png">
+<link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Fit &amp; Print">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -35,7 +40,8 @@ header{padding:12px 16px 8px;max-width:var(--appw,1180px);margin:0 auto;display:
 .dlist .di .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dlist .di button{padding:5px 9px;font-size:12px}
 header h1{font-size:20px;letter-spacing:-.02em}
-header h1 .mk{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent);margin-right:8px;vertical-align:1px}
+header h1 .mk{display:inline-block;width:30px;height:30px;margin-right:9px;vertical-align:-7px}
+header h1 .amp{color:#baf21d}
 header p{margin:0;color:var(--muted);font-size:13px}
 nav{max-width:var(--appw,1180px);margin:0 auto;padding:0 16px;display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line)}
 nav button,nav button.pill{flex:0 0 auto;border:0;border-radius:0;background:none;color:var(--muted);padding:10px 14px;border-bottom:2px solid transparent;margin-bottom:-1px}
@@ -169,7 +175,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
 </head>
 <body>
 <header>
-  <h1><span class="mk"></span>Mockup Studio</h1>
+  <h1><img class="mk" src="brand/icon-64.png" alt="">Fit <span class="amp">&amp;</span> Print</h1>
   <p>Your exact design on model photos. No AI redrawing your artwork.</p>
   <div class="acct">
     <button id="acct-btn" class="pill">Log in</button>
@@ -430,7 +436,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
 <section class="tab" id="tab-printify">
   <div class="card" id="pf-auth">
     <h2>Printify</h2>
-    <p class="small muted" style="margin:0 0 10px">Log in to your Mockup Studio account first. Then you can link your Printify shop and pull in your listings.</p>
+    <p class="small muted" style="margin:0 0 10px">Log in to your Fit &amp; Print account first. Then you can link your Printify shop and pull in your listings.</p>
     <button class="primary" id="pf-auth-open">Log in or create account</button>
   </div>
   <div id="pf-app" style="display:none">
@@ -517,8 +523,8 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
 </main>
 
 <div class="modal" id="auth"><div class="card" style="max-width:420px">
-  <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="margin:0">Log in to Mockup Studio</h2><button class="small" id="auth-close">Close</button></div>
-  <p class="small muted" style="margin:0 0 12px">This is your Mockup Studio account, <strong>not</strong> your Printify login. Use any email and pick a password. Your photos and settings sync to it.</p>
+  <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="margin:0">Log in to Fit &amp; Print</h2><button class="small" id="auth-close">Close</button></div>
+  <p class="small muted" style="margin:0 0 12px">This is your Fit &amp; Print account, <strong>not</strong> your Printify login. Use any email and pick a password. Your photos and settings sync to it.</p>
   <form id="pf-login" style="display:grid;gap:10px">
       <input type="email" id="pf-email" placeholder="Email" autocomplete="email" required>
       <input type="password" id="pf-pass" placeholder="Password (8+ characters)" autocomplete="current-password" minlength="8" required>
@@ -1379,7 +1385,7 @@ let idb=null;
 function openIDB(name,store,key){name=name||'mockup-studio';store=store||'templates';key=key||'id';
   return new Promise(res=>{let done=false;const fin=d=>{if(done){if(d)d.close();return;}done=true;if(d)d.onversionchange=()=>d.close();res(d);};
     // if another tab is holding the database, don't hang: carry on without saved photos and say so
-    const to=setTimeout(()=>{if(!done){IDB_LOCKED=true;fin(null);toast('Your saved photos are locked by another Mockup Studio tab or window. Close the others, then refresh this one.',10000);}},5000);
+    const to=setTimeout(()=>{if(!done){IDB_LOCKED=true;fin(null);toast('Your saved photos are locked by another Fit & Print tab or window. Close the others, then refresh this one.',10000);}},5000);
     const open=v=>{let r;try{r=v?indexedDB.open(name,v):indexedDB.open(name);}catch(e){clearTimeout(to);return fin(null);}
       r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(store))d.createObjectStore(store,{keyPath:key});};
       r.onsuccess=()=>{const d=r.result;if(!d.objectStoreNames.contains(store)){const nv=d.version+1;d.close();return open(nv);}clearTimeout(to);fin(d);};
@@ -1411,7 +1417,7 @@ async function initStore(){
   Object.assign(TS,LS.get('ts',{}));tsUI();
   try{const r=await fetch('models/models.json');builtins=await r.json();}catch(e){builtins=[];toast('Couldn\'t load the built-in models.');}
   [idb,cdb]=await Promise.all([openIDB(),openIDB('mockup-studio-colors','colors','k')]);if(cdb)await colLoad();
-  if(!idb){memoryMode=true;setStoreStatus(IDB_LOCKED?'Your saved photos are locked by another Mockup Studio tab or window. Close the others, then refresh this page.':'This browser won\'t save photos you add. They\'ll disappear when you close the page.');}
+  if(!idb){memoryMode=true;setStoreStatus(IDB_LOCKED?'Your saved photos are locked by another Fit & Print tab or window. Close the others, then refresh this page.':'This browser won\'t save photos you add. They\'ll disappear when you close the page.');}
   await reload();
 }
 let memMine=[],hiddenTpls=[],mpFilter='all',mpDir='all',mpHid=false;
