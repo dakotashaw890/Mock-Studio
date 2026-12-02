@@ -64,6 +64,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:var(--a
 button.primary:hover:not(:disabled){background:#ff8d4d;border-color:#ff8d4d}
 button.big{padding:11px 18px;font-size:14.5px}
 button.pill{border-radius:999px;padding:6px 13px}
+.dir-sel{padding:3px 6px;font-size:12px;width:auto}
 .dir-grp{display:inline-flex;gap:4px;flex-wrap:nowrap}.dir-grp button.pill{white-space:nowrap;padding-left:9px!important;padding-right:9px!important}
 .dir-sep{width:1px;align-self:stretch;min-height:18px;background:var(--line);margin:0 2px}
 button.pill.on{background:color-mix(in srgb,var(--accent) 16%,var(--btn));color:#ffd3bb;border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
@@ -241,6 +242,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           <label id="turn-row" class="row" style="display:none;gap:8px;align-items:center" title="Turn the logo around the arm to match how the body is facing">Arm turn
             <input type="range" id="turn-in" min="-60" max="60" step="5" value="0" style="width:140px"><span id="turn-v" class="status">0°</span></label>
           <span class="status" id="tname"></span>
+          <select id="t-dir" class="dir-sel" title="Which way this model faces. Used by the Left / Straight / Right filters. Auto = what the studio detected."></select>
         </div>
         <div class="row" id="edit-actions" style="display:none;margin-top:8px;gap:6px;padding:8px;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:10px;background:color-mix(in srgb,var(--accent) 7%,transparent)">
           <button id="btn-save-area" class="primary" style="display:none">Save area</button>
@@ -1386,7 +1388,8 @@ function defaultQuad(kind){
 const curT=()=>templates.find(t=>t.id===curId)||null;
 /* which way a photo's body is turned: 'left' / 'right' (toward that edge of the photo), 'straight' (facing the camera), or null (old side views).
    Saved facing first, then the one found when the photo was fitted, then the generator's name ("turned left"). */
-function faceDir(t){const f=t.facing||t._facing;if(f==='left'||f==='right')return f;const m=/turned (left|right)/i.exec(t.name||'');if(m)return m[1].toLowerCase();return viewOf(t)==='front'?'straight':null;}
+function faceDir(t){return t.dirOv||autoDir(t);}
+function autoDir(t){const f=t.facing||t._facing;if(f==='left'||f==='right')return f;const m=/turned (left|right)/i.exec(t.name||'');if(m)return m[1].toLowerCase();return viewOf(t)==='front'?'straight':null;}
 function dirMatch(t,d){return d==='all'||faceDir(t)===d;}
 function shown(){return templates.filter(t=>dirMatch(t,dirFilter)).filter(t=>kindFilter==='all'||(kindFilter==='mine'?!t.builtin:kindFilter==='sleeves'?viewOf(t)!=='front':kindFilter==='hoodie'?t.kind==='hoodie':(t.group===kindFilter||t.sex===kindFilter)));}
 function setStoreStatus(msg){$('#store-status').textContent=msg;}
@@ -1402,11 +1405,11 @@ let memMine=[],hiddenTpls=[],mpFilter='all',mpDir='all';
 async function reload(){
   const quads=LS.get('quads',{}), names=LS.get('names',{}), hidden=LS.get('hidden',[]);
   const bAll=builtins.map((t,i)=>{const sl={...(t.sleeves||{})};for(const k of ['left','right'])if(quads[t.id+':'+k])sl[k]={quad:quads[t.id+':'+k]};
-    return {...t,builtin:true,seedSleeves:Object.fromEntries(Object.entries(t.sleeves||{}).map(([k,v])=>[k,v.quad])),origQuad:t.quad,quad:quads[t.id]||t.quad,sleeves:sl,custom:!!(quads[t.id]||quads[t.id+':left']||quads[t.id+':right']||LS.get('turns',{})[t.id+':left']!=null||LS.get('turns',{})[t.id+':right']!=null),name:names[t.id]||t.name,createdAt:i};});
+    return {...t,builtin:true,seedSleeves:Object.fromEntries(Object.entries(t.sleeves||{}).map(([k,v])=>[k,v.quad])),origQuad:t.quad,quad:quads[t.id]||t.quad,dirOv:LS.get('dirOv',{})[t.id]||null,sleeves:sl,custom:!!(quads[t.id]||quads[t.id+':left']||quads[t.id+':right']||LS.get('turns',{})[t.id+':left']!=null||LS.get('turns',{})[t.id+':right']!=null),name:names[t.id]||t.name,createdAt:i};});
   let mine=[];
   if(idb){try{mine=(await idbTx('readonly',st=>st.getAll()))||[];}catch(e){mine=[];}}
   for(const m of mine){if(!localImgs.has(m.id))localImgs.set(m.id,URL.createObjectURL(m.blob));}
-  const own=memoryMode?memMine:mine.map(m=>({arc:m.view&&m.view!=='front'?.2:0,id:m.id,name:m.name,kind:m.kind,view:m.view||'front',scene:m.scene||null,sex:m.sex||null,setId:m.setId||null,seedSleeves:m.seedSleeves||null,pose:m.pose||null,facing:m.facing||null,areaIn:m.areaIn||undefined,chestTurn:typeof m.chestTurn==='number'?m.chestTurn:undefined,farHide:m.farHide||null,group:'mine',quad:m.quad,sleeves:m.sleeves||{},manual:m.manual||{},body:m.body||null,createdAt:m.createdAt}));
+  const own=memoryMode?memMine:mine.map(m=>({arc:m.view&&m.view!=='front'?.2:0,id:m.id,name:m.name,kind:m.kind,view:m.view||'front',scene:m.scene||null,sex:m.sex||null,setId:m.setId||null,seedSleeves:m.seedSleeves||null,pose:m.pose||null,facing:m.facing||null,dirOv:m.dirOv||null,areaIn:m.areaIn||undefined,chestTurn:typeof m.chestTurn==='number'?m.chestTurn:undefined,farHide:m.farHide||null,group:'mine',quad:m.quad,sleeves:m.sleeves||{},manual:m.manual||{},body:m.body||null,createdAt:m.createdAt}));
   // hidden built-ins leave the studio but stay available as poses for generating new models
   // the old built-in side views (left/right sleeve shots) start hidden; restoring one adds it to 'unhid'
   const unhid=LS.get('unhid',[]),isHid=t=>hidden.includes(t.id)||((t.view||'front')!=='front'&&!unhid.includes(t.id));
@@ -1458,6 +1461,18 @@ async function renameTemplate(t,name){
   else{const m=memMine.find(x=>x.id===t.id);if(m)m.name=name;}
   renderThumbs();
 }
+// manual direction for the filters only (print areas still follow the detected turn)
+const DIR_LAB={left:'Left',straight:'Straight',right:'Right'};
+async function setDirOv(t,v){v=v||null;t.dirOv=v;
+  if(t.builtin){const o=LS.get('dirOv',{});if(v)o[t.id]=v;else delete o[t.id];LS.set('dirOv',o);}
+  else if(!memoryMode)await tplPatch(t.id,{dirOv:v});
+  else{const m=memMine.find(x=>x.id===t.id);if(m)m.dirOv=v;}}
+function fillDirSel(sel,t){sel.textContent='';const a=autoDir(t);
+  for(const [v,l] of [['','Auto'+(a?' ('+DIR_LAB[a]+')':'')],['left','Left'],['straight','Straight'],['right','Right']]){const o=document.createElement('option');o.value=v;o.textContent='Facing: '+l;sel.append(o);}
+  sel.value=t.dirOv||'';}
+function dirChanged(t){toast(t.dirOv?'Facing set to '+DIR_LAB[t.dirOv]+'.':'Facing back to auto.');
+  if(dirFilter!=='all'&&!dirMatch(t,dirFilter))studioFilterChanged();else{renderThumbs();if(gridOn)renderGrid();}
+  renderList();const ds=$('#t-dir'),c=curT();if(ds&&c)fillDirSel(ds,c);}
 async function deleteTemplate(t){
   if(t.builtin){const h=LS.get('hidden',[]);h.push(t.id);LS.set('hidden',h);LS.set('unhid',LS.get('unhid',[]).filter(x=>x!==t.id));}
   else if(!memoryMode){await idbTx('readwrite',st=>st.delete(t.id));await colDropModel(t.id);mdlTomb(t.id);}
@@ -1521,6 +1536,7 @@ async function renderView(){try{undoUI();}catch(e){}
   REC_BOX=true;LASTBOX={};try{renderTo(pack,t,vctx,editMode?{slot:editSlot,quad:editQuad,turn:editSlot==='front'?null:editTurn}:null);}finally{REC_BOX=false;}
   if(!editMode){stamp(vctx.canvas);drawLogoHandles(vctx);drawBrush(vctx);drawCrop(vctx);}
   if(editMode)drawHandles(editQuad,pack);
+  {const ds=$('#t-dir');if(ds){fillDirSel(ds,t);ds.onchange=()=>setDirOv(t,ds.value).then(()=>dirChanged(t)).catch(()=>toast('Couldn\'t save that.'));}}
   $('#tname').textContent=t.name+' · '+(t.kind==='hoodie'?'Hoodie':'Tee')+(viewOf(t)!=='front'?' · '+SLOT_NAMES[viewOf(t)]:'');
 }
 function drawHandles(quad,pack){
@@ -1607,12 +1623,14 @@ function renderList(){
     inp.onchange=()=>{const v=inp.value.trim();if(v&&v!==t.name)renameTemplate(t,v).catch(()=>toast('Couldn\'t rename.'));};
     const badge=document.createElement('span');badge.className='badge';badge.textContent=(t.kind==='hoodie'?'Hoodie · ':'')+(t.builtin?'Built-in':'Yours');
     const row=document.createElement('div');row.className='row';
+    const dsel=document.createElement('select');dsel.className='dir-sel';dsel.title='Which way this model faces. Used by the Left / Straight / Right filters.';fillDirSel(dsel,t);
+    dsel.onchange=()=>setDirOv(t,dsel.value).then(()=>dirChanged(t)).catch(()=>toast('Couldn\'t save that.'));
     const e=document.createElement('button');e.textContent='View';e.onclick=()=>viewOpen(t.id);im.style.cursor='zoom-in';im.onclick=()=>viewOpen(t.id);
     const hb=document.createElement('button');hb.textContent='Hide';hb.title='Take it out of the studio and AI color batches. Bring it back from the Hidden filter.';
     hb.onclick=()=>hideTemplate(t).then(()=>toast('Hidden. Restore it from the Hidden filter.')).catch(()=>toast('Couldn\'t hide it.'));
     row.append(e,hb);
     if(!t.builtin){const x=document.createElement('button');x.textContent='Delete';x.className='danger';x.onclick=()=>removeTpl(t);row.append(x);}
-    if(t.builtin&&t.custom){const r=document.createElement('button');r.textContent='Reset area';r.onclick=()=>resetQuad(t).then(()=>toast('Print area reset.'));row.append(r);}b.append(inp,badge,row);d.append(im,b);box.append(d);
+    if(t.builtin&&t.custom){const r=document.createElement('button');r.textContent='Reset area';r.onclick=()=>resetQuad(t).then(()=>toast('Print area reset.'));row.append(r);}b.append(inp,badge,dsel,row);d.append(im,b);box.append(d);
   }
 }
 async function removeTpl(t){const ok=t.builtin?await confirmDlg('Hide “'+t.name+'”?','It won\'t show in the studio. You can bring it back from the Hidden filter on the Model photos tab.','Hide'):await confirmDlg('Delete “'+t.name+'”?',(CS.uid?'This removes the photo, its shirt colors and its print area from your account on every computer.':'This removes the photo, its shirt colors and its print area from this browser.')+' It can\'t be undone.');if(!ok)return false;try{await deleteTemplate(t);toast(t.builtin?'Hidden.':'Deleted.');return true;}catch(err){toast('Couldn\'t remove it.');return false;}}
