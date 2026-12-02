@@ -3251,8 +3251,8 @@ async function gpFind(auto){const g=gpCur();if(!g||!GP.pack)return;
     // collar: first shirt pixel straight down from the face (beards and necks are skipped)
     let collar=f.y1;while(collar<.95&&!clothesAt(fx,collar))collar+=.004;if(collar>=.95)continue;
     // shirt width a little below the collar, walking out from the middle
-    const yy=Math.min(.97,collar+fw*ar*.9);let l=fx,r=fx;if(clothesAt(fx,yy)){while(l>0&&clothesAt(l-.003,yy))l-=.003;while(r<1&&clothesAt(r+.003,yy))r+=.003;}
-    const sw=Math.max(fw*1.6,Math.min(r-l,fw*3.4)),cx=clothesAt(fx,yy)?fx*.55+(l+r)/2*.45:fx,w=sw*.6,top=collar+sw*ar*.1,h=w*ar*1.15;
+    let l=fx,r=fx,yy=0,best=0;for(const k of [.7,1.1,1.5,1.9]){const y=Math.min(.97,collar+fw*ar*k);if(!clothesAt(fx,y))continue;let a=fx,b=fx;while(a>0&&clothesAt(a-.003,y))a-=.003;while(b<1&&clothesAt(b+.003,y))b+=.003;if(b-a>best&&b-a<fw*3.6){best=b-a;l=a;r=b;yy=y;}}
+    const sw=Math.max(fw*2.1,best||fw*2.6),cx=best?fx*.5+(l+r)/2*.5:fx,w=sw*.62,top=collar+sw*ar*.1,h=w*ar*1.15;
     if(top>.95)continue;people.push({q:gpBox(cx,top,w,Math.min(h,.98-top)),d:null,size:.85,y:.05});}
   if(!people.length){if(!auto)toast('No people found. Use + Add to place a box on each chest.',5000);gpUI();gpRender();return;}
   const old=g.people;people.forEach((p,i)=>{if(old[i]){p.d=old[i].d;p.size=old[i].size;p.y=old[i].y;}});g.people=people;GP.sel=0;await gpSave(g);gpUI();gpRender();
