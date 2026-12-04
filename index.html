@@ -135,6 +135,7 @@ label.file strong{font-size:14px}
 .frow{display:flex;gap:6px;align-items:center}.frow input[type=range]{flex:1}.nb{padding:2px 9px;min-width:30px;font-weight:700}
 .qtile .qb{position:absolute;top:6px;left:6px;border-radius:7px;padding:2px 7px;font-size:11px;font-weight:600;color:#fff}
 .gtile span{display:block;font-size:11px;color:var(--muted);padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumb .expb,.gtile .expb{position:absolute;right:4px;background:rgba(0,0,0,.72);color:#fff;border-radius:6px;padding:1px 5px;font:600 10.5px/15px system-ui;font-style:normal;pointer-events:none}.thumb .expb{bottom:20px}.gtile .expb{top:6px;right:6px;font-size:12px;line-height:18px}
 .thumb .okb{position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:50%;background:#16a34a;color:#fff;font:700 11px/18px system-ui;text-align:center;font-style:normal}
 .thumb{flex:0 0 auto;width:74px;border:2px solid transparent;border-radius:10px;padding:0;background:none;cursor:pointer;display:block;position:relative}
 .thumb img{width:100%;height:92px;object-fit:cover;border-radius:8px;display:block;background:var(--soft)}
@@ -271,7 +272,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           <label class="fsel">View<select id="f-view"><option value="strip">Strip</option><option value="grid">Grid preview</option></select></label>
         </div>
         <div class="row" style="justify-content:flex-end;margin-bottom:8px">
-          <div class="row small" id="sel-ctl" style="display:none"><button class="pill" id="sel-all">Select all</button><button class="pill" id="sel-none">Select none</button></div>
+          <div class="row small" id="sel-ctl" style="gap:6px"><button class="pill" id="sel-all" title="Tick every photo in this list">Select all</button><button class="pill" id="sel-none" title="Untick every photo in this list">Unselect all</button><button class="pill" id="sel-only" title="Show only ticked photos">Selected only</button></div>
         </div>
         <div class="thumbs" id="thumbs"></div>
         <div class="grid" id="grid" style="display:none"></div>
@@ -373,7 +374,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
         <div class="sec">Download</div>
         <div class="row" style="gap:6px">
           <button class="primary big" id="btn-dl">Download this photo</button>
-          <button class="big" id="btn-dl-all" title="Every photo ticked in Grid preview, in every chosen color, in one zip">Download selected (.zip)</button>
+          <button class="big" id="btn-dl-all" title="Every ticked photo, in every chosen color, in one zip (all in a mockups folder)">Download selected (.zip)</button>
         </div>
         <div class="row" style="gap:6px;margin-top:6px">
           <button class="small" id="btn-set">Etsy listing set (10 images)</button>
@@ -1453,7 +1454,9 @@ const curT=()=>(GPE.on&&GPE.vts.find(t=>t.id===curId))||templates.find(t=>t.id==
 function faceDir(t){if(viewOf(t)==='back')return 'behind';return t.dirOv||autoDir(t);}
 function autoDir(t){const f=t.facing||t._facing;if(f==='left'||f==='right')return f;const m=/turned (left|right)/i.exec(t.name||'');if(m)return m[1].toLowerCase();return viewOf(t)==='front'?'straight':null;}
 function dirMatch(t,d){return d==='all'||faceDir(t)===d;}
-function shown(){if(GPE.on)return GPE.vts;return templates.filter(t=>dirMatch(t,dirFilter)).filter(t=>kindFilter==='all'||(kindFilter==='mine'?!t.builtin:kindFilter==='sleeves'?isSide(t):kindFilter==='hoodie'?t.kind==='hoodie':(t.group===kindFilter||t.sex===kindFilter)));}
+let selOnly=false;
+function shown(){if(GPE.on)return GPE.vts;return baseShown().filter(t=>!selOnly||!excluded.has(t.id));}
+function baseShown(){return templates.filter(t=>dirMatch(t,dirFilter)).filter(t=>kindFilter==='all'||(kindFilter==='mine'?!t.builtin:kindFilter==='sleeves'?isSide(t):kindFilter==='hoodie'?t.kind==='hoodie':(t.group===kindFilter||t.sex===kindFilter)));}
 function setStoreStatus(msg){$('#store-status').textContent=msg;}
 let builtins=[];
 async function initStore(){
@@ -1467,11 +1470,11 @@ let memMine=[],hiddenTpls=[],mpFilter='all',mpDir='all',mpHid=false;
 async function reload(){
   const quads=LS.get('quads',{}), names=LS.get('names',{}), hidden=LS.get('hidden',[]);
   const bAll=builtins.map((t,i)=>{const sl={...(t.sleeves||{})};for(const k of ['left','right'])if(quads[t.id+':'+k])sl[k]={quad:quads[t.id+':'+k]};
-    return {...t,builtin:true,seedSleeves:Object.fromEntries(Object.entries(t.sleeves||{}).map(([k,v])=>[k,v.quad])),origQuad:t.quad,quad:quads[t.id]||t.quad,dirOv:LS.get('dirOv',{})[t.id]||null,sleeves:sl,custom:!!(quads[t.id]||quads[t.id+':left']||quads[t.id+':right']||LS.get('turns',{})[t.id+':left']!=null||LS.get('turns',{})[t.id+':right']!=null),name:names[t.id]||t.name,createdAt:i};});
+    return {...t,builtin:true,seedSleeves:Object.fromEntries(Object.entries(t.sleeves||{}).map(([k,v])=>[k,v.quad])),origQuad:t.quad,quad:quads[t.id]||t.quad,dirOv:LS.get('dirOv',{})[t.id]||null,exports:+LS.get('exports',{})[t.id]||0,sleeves:sl,custom:!!(quads[t.id]||quads[t.id+':left']||quads[t.id+':right']||LS.get('turns',{})[t.id+':left']!=null||LS.get('turns',{})[t.id+':right']!=null),name:names[t.id]||t.name,createdAt:i};});
   let mine=[];
   if(idb){try{mine=(await idbTx('readonly',st=>st.getAll()))||[];}catch(e){mine=[];}}
   for(const m of mine){if(!localImgs.has(m.id))localImgs.set(m.id,URL.createObjectURL(m.blob));}
-  const own=memoryMode?memMine:mine.map(m=>({arc:m.view==='left'||m.view==='right'?.2:0,id:m.id,name:m.name,kind:m.kind,view:m.view||'front',scene:m.scene||null,sex:m.sex||null,setId:m.setId||null,seedSleeves:m.seedSleeves||null,pose:m.pose||null,facing:m.facing||null,dirOv:m.dirOv||null,areaIn:m.areaIn||undefined,chestTurn:typeof m.chestTurn==='number'?m.chestTurn:undefined,farHide:m.farHide||null,group:'mine',quad:m.quad,sleeves:m.sleeves||{},manual:m.manual||{},body:m.body||null,createdAt:m.createdAt}));
+  const own=memoryMode?memMine:mine.map(m=>({arc:m.view==='left'||m.view==='right'?.2:0,id:m.id,name:m.name,kind:m.kind,view:m.view||'front',scene:m.scene||null,sex:m.sex||null,setId:m.setId||null,seedSleeves:m.seedSleeves||null,pose:m.pose||null,facing:m.facing||null,dirOv:m.dirOv||null,exports:+m.exports||0,areaIn:m.areaIn||undefined,chestTurn:typeof m.chestTurn==='number'?m.chestTurn:undefined,farHide:m.farHide||null,group:'mine',quad:m.quad,sleeves:m.sleeves||{},manual:m.manual||{},body:m.body||null,createdAt:m.createdAt}));
   // hidden built-ins leave the studio but stay available as poses for generating new models
   // the old built-in side views (left/right sleeve shots) start hidden; restoring one adds it to 'unhid'
   const unhid=LS.get('unhid',[]),isHid=t=>hidden.includes(t.id)||(isSide(t)&&!unhid.includes(t.id));
@@ -1669,9 +1672,9 @@ function renderThumbs(){setTimeout(approveUI,0);setTimeout(()=>{try{shirtUI();}c
     const sp=document.createElement('span');sp.textContent=t.name;
     /* same "include in Download selected" tick as Grid preview */
     const ck=document.createElement('input');ck.type='checkbox';ck.className='tsel';ck.checked=!excluded.has(t.id);ck.title='Include in Download selected';
-    ck.onclick=e=>e.stopPropagation();ck.onchange=()=>{ck.checked?excluded.delete(t.id):excluded.add(t.id);LS.set('excluded',[...excluded]);b.classList.toggle('off',!ck.checked);updateDlCount();scheduleGrid();};
+    ck.onclick=e=>e.stopPropagation();ck.onchange=()=>{ck.checked?excluded.delete(t.id):excluded.add(t.id);LS.set('excluded',[...excluded]);if(selOnly&&!ck.checked&&!GPE.on){studioFilterChanged();return;}b.classList.toggle('off',!ck.checked);updateDlCount();scheduleGrid();};
     if(excluded.has(t.id))b.classList.add('off');
-    b.append(im,sp,ck);if(isApproved(t)){const ok=document.createElement('i');ok.className='okb';ok.title='Print areas locked';ok.textContent='✓';b.append(ok);}
+    b.append(im,sp,ck);{const x=expBadge(t);if(x)b.append(x);}if(isApproved(t)){const ok=document.createElement('i');ok.className='okb';ok.title='Print areas locked';ok.textContent='✓';b.append(ok);}
     b.onclick=()=>{if(editMode)cancelEdit();curId=t.id;renderThumbs();scheduleRender();};
     box.append(b);
   }
@@ -1693,7 +1696,7 @@ function renderList(){
       im.style.opacity='.6';b.append(nm,row);d.append(im,b);box.append(d);continue;}
     const inp=document.createElement('input');inp.type='text';inp.value=t.name;inp.maxLength=60;
     inp.onchange=()=>{const v=inp.value.trim();if(v&&v!==t.name)renameTemplate(t,v).catch(()=>toast('Couldn\'t rename.'));};
-    const badge=document.createElement('span');badge.className='badge';badge.textContent=(t.kind==='hoodie'?'Hoodie · ':'')+(t.builtin?'Built-in':'Yours');
+    const badge=document.createElement('span');badge.className='badge';badge.textContent=(t.kind==='hoodie'?'Hoodie · ':'')+(t.builtin?'Built-in':'Yours')+(t.exports>0?' · exported '+t.exports+'×':'');
     const row=document.createElement('div');row.className='row';
     const dsel=document.createElement('select');dsel.className='dir-sel';dsel.title='Which way this model faces. Behind makes it a back photo that takes the Back design.';fillDirSel(dsel,t);
     dsel.onchange=()=>setDirOv(t,dsel.value).then(()=>dirChanged(t)).catch(()=>toast('Couldn\'t save that.'));
@@ -2115,9 +2118,9 @@ async function renderGrid(){
     const d=document.createElement('div');d.className='gtile'+(t.id===curId?' on':'')+(excluded.has(t.id)?' off':'');
     const c=document.createElement('canvas');const lab=document.createElement('label');const cb=document.createElement('input');cb.type='checkbox';cb.checked=!excluded.has(t.id);
     lab.append(cb,'Export');lab.onclick=e=>e.stopPropagation();
-    cb.onchange=()=>{cb.checked?excluded.delete(t.id):excluded.add(t.id);LS.set('excluded',[...excluded]);d.classList.toggle('off',!cb.checked);updateDlCount();renderThumbs();};
+    cb.onchange=()=>{cb.checked?excluded.delete(t.id):excluded.add(t.id);LS.set('excluded',[...excluded]);if(selOnly&&!cb.checked&&!GPE.on){studioFilterChanged();return;}d.classList.toggle('off',!cb.checked);updateDlCount();renderThumbs();};
     const sp=document.createElement('span');sp.textContent=t.name;
-    d.append(c,lab,sp);d.onclick=()=>{if(editMode)cancelEdit();curId=t.id;$$('#grid .gtile').forEach(x=>x.classList.remove('on'));d.classList.add('on');renderThumbs();scheduleRender();window.scrollTo({top:0,behavior:'smooth'});};
+    d.append(c,lab,sp);{const x=expBadge(t);if(x)d.append(x);}d.onclick=()=>{if(editMode)cancelEdit();curId=t.id;$$('#grid .gtile').forEach(x=>x.classList.remove('on'));d.classList.add('on');renderThumbs();scheduleRender();window.scrollTo({top:0,behavior:'smooth'});};
     box.append(d);tiles.push([t,c]);
   }
   updateDlCount();
@@ -2141,10 +2144,12 @@ setTimeout(()=>{const sp=$('#splitT');if(!sp)return;let drag=false;
     $('#pane-left').style.setProperty('--tcol',w+'px');LS.set('tcol',w);});
   const end=()=>{if(!drag)return;drag=false;sp.classList.remove('drag');scheduleRender();};sp.addEventListener('pointerup',end);sp.addEventListener('pointercancel',end);
   sp.addEventListener('dblclick',()=>{LS.set('tcol',0);leftLayout();scheduleRender();});},0);
-function setGrid(on){gridOn=on;setTimeout(leftLayout,0);$('#f-view').value=on?'grid':'strip';$('#grid').style.display=on?'grid':'none';$('#thumbs').style.display=on?'none':'flex';$('#sel-ctl').style.display=on?'flex':'none';if(on)renderGrid();}
+function setGrid(on){gridOn=on;setTimeout(leftLayout,0);$('#f-view').value=on?'grid':'strip';$('#grid').style.display=on?'grid':'none';$('#thumbs').style.display=on?'none':'flex';if(on)renderGrid();}
 
-$('#sel-all').onclick=()=>{shown().forEach(t=>excluded.delete(t.id));LS.set('excluded',[...excluded]);renderGrid();renderThumbs();};
-$('#sel-none').onclick=()=>{shown().forEach(t=>excluded.add(t.id));LS.set('excluded',[...excluded]);renderGrid();renderThumbs();};
+function selChanged(){LS.set('excluded',[...excluded]);if(selOnly)studioFilterChanged();else{if(gridOn)renderGrid();renderThumbs();}}
+$('#sel-all').onclick=()=>{(GPE.on?shown():baseShown()).forEach(t=>excluded.delete(t.id));selChanged();};
+$('#sel-none').onclick=()=>{shown().forEach(t=>excluded.add(t.id));selChanged();};
+$('#sel-only').onclick=()=>{selOnly=!selOnly;$('#sel-only').classList.toggle('on',selOnly);studioFilterChanged();};
 
 
 
@@ -2554,7 +2559,14 @@ $('#cf-go').onclick=async()=>{if(CF.busy)return;CF.busy=true;CF.stop=false;$('#c
 $('#cf-stop').onclick=()=>{CF.stop=true;$('#cf-log').textContent='Stopping after the current photo…';};
 /* ---------- export ---------- */
 const SIZES={orig:null,sq:[2000,2000],p45:[1600,2000],story:[1080,1920]};
-async function renderFull(t,sizeKey){const o=await renderCanvas(t,sizeKey);return canvasBlob(o,'image/jpeg',.92);}
+/* export counter: every finished export adds 1 to each model photo in it (a batch adds 1 per design, a listing kit 1 per product).
+   Your own photos keep the count on the account; built-in photos in this browser. */
+let EXPC=null;const expBegin=()=>{EXPC=new Set();};const expTake=()=>{const ids=EXPC?[...EXPC]:[];EXPC=new Set();return ids;};
+async function expBump(ids){const bl=LS.get('exports',{});for(const id of ids){const t=templates.find(x=>x.id===id)||hiddenTpls.find(x=>x.id===id);if(!t)continue;t.exports=(t.exports||0)+1;
+    if(t.builtin)bl[id]=t.exports;else if(!memoryMode){try{await tplPatch(id,{exports:t.exports});}catch(e){}}else{const m=memMine.find(x=>x.id===id);if(m)m.exports=t.exports;}}
+  LS.set('exports',bl);EXPC=null;renderThumbs();if(gridOn)scheduleGrid();try{renderList();}catch(e){}}
+const expBadge=t=>{if(!(t.exports>0))return null;const i=document.createElement('i');i.className='expb';i.textContent='↓'+t.exports;i.title='Exported '+t.exports+' time'+(t.exports>1?'s':'');return i;};
+async function renderFull(t,sizeKey){if(EXPC)EXPC.add(t.id);const o=await renderCanvas(t,sizeKey);return canvasBlob(o,'image/jpeg',.92);}
 /* ---------- crop: per-photo frame (centre + zoom), else the all-photos zoom; used by every export size except the print close-up ---------- */
 function cropOf(t){return LS.get('crop',{})[t.id]||null;}
 function cropDefZ(){return LS.get('cropdef',{z:1}).z||1;}
@@ -2631,24 +2643,25 @@ $('#btn-dl').onclick=async()=>{
   const t=curT();if(!t)return;if(!designs[viewOf(t)]){toast('Upload a '+SLOT_NAMES[viewOf(t)].toLowerCase()+' design first.');return;}
   if(editMode){toast('Save or cancel the print area first.');return;}
   const cols=xcList();
-  busy(true);try{if(cols.length<2){const b=await renderFull(t);await saveFile(outName(t)+sizeTag()+'.jpg',b);}
+  busy(true);expBegin();try{if(cols.length<2){const b=await renderFull(t);await saveFile(outName(t)+sizeTag()+'.jpg',b);}
     else{if(!window.JSZip){toast('Zip tool didn\'t load.');return;}const zip=new JSZip();let n=0;
-      for(const hex of cols){$('#busy').textContent='Color '+(++n)+' of '+cols.length+'…';await withColor(hex,async()=>{const b=await renderFull(t);zip.file(outName(t)+sizeTag()+'.jpg',b);});}
-      $('#busy').textContent='Zipping…';await saveFile(outName(t).replace(/ - [^-]*$/,'')+'-colors.zip',await zip.generateAsync({type:'blob'}));}}
-  catch(e){toast('Export failed.');}finally{$('#busy').textContent='Rendering…';busy(false);}
+      for(const hex of cols){$('#busy').textContent='Color '+(++n)+' of '+cols.length+'…';await withColor(hex,async()=>{const b=await renderFull(t);zip.file('mockups/'+outName(t)+sizeTag()+'.jpg',b);});}
+      $('#busy').textContent='Zipping…';await saveFile(outName(t).replace(/ - [^-]*$/,'')+'-colors.zip',await zip.generateAsync({type:'blob'}));}
+    await expBump(expTake());}
+  catch(e){toast('Export failed.');}finally{EXPC=null;$('#busy').textContent='Rendering…';busy(false);}
 };
 $('#btn-dl-blank').onclick=async()=>{const t=curT();if(!t)return;try{const b=await tplBlob(t);await saveFile(safeName(t.name||t.id)+'-blank.jpg',b);}catch(e){toast('Couldn\'t get that photo.');}};
 $('#btn-dl-all').onclick=async()=>{
   const list=shown().filter(t=>designs[viewOf(t)]&&!excluded.has(t.id));if(!list.length){toast('Nothing selected that has a design yet.');return;}
   if(editMode){toast('Save or cancel the print area first.');return;}
   if(!window.JSZip){toast('Zip tool didn\'t load. Download one at a time.');return;}
-  busy(true);
+  busy(true);expBegin();
   try{const zip=new JSZip();let n=0;
     const cols=xcList(),tot=list.length*cols.length;
-    for(const hex of cols)await withColor(hex,async()=>{const dir=cols.length>1?safeName(xcName(hex))+'/':'';for(const t of list){$('#busy').textContent='Rendering '+(++n)+' of '+tot+'…';const b=await renderFull(t);zip.file(dir+outName(t)+sizeTag()+'.jpg',b);await new Promise(r=>setTimeout(r,0));}});
+    for(const hex of cols)await withColor(hex,async()=>{const dir='mockups/';for(const t of list){$('#busy').textContent='Rendering '+(++n)+' of '+tot+'…';const b=await renderFull(t);zip.file(dir+outName(t)+sizeTag()+'.jpg',b);await new Promise(r=>setTimeout(r,0));}});
     $('#busy').textContent='Zipping…';const z=await zip.generateAsync({type:'blob'});
-    await saveFile(safeName(baseName())+'-mockups.zip',z);
-  }catch(e){toast('Export failed.');}finally{$('#busy').textContent='Rendering…';busy(false);}
+    await saveFile(safeName(baseName())+'-mockups.zip',z);await expBump(expTake());
+  }catch(e){toast('Export failed.');}finally{EXPC=null;$('#busy').textContent='Rendering…';busy(false);}
 };
 
 /* ---------- Etsy listing set ---------- */
@@ -2684,10 +2697,10 @@ $('#btn-set').onclick=async()=>{
   if(!designs.front){toast('Upload a front design first.');return;}
   if(!window.JSZip){toast('Zip tool didn\'t load.');return;}
   busy(true);
-  try{const zip=new JSZip();const n=await renderListingColors(zip,'');
-    $('#busy').textContent='Zipping…';const z=await zip.generateAsync({type:'blob'});await saveFile(safeName(baseName())+'-etsy-listing-set.zip',z);
+  expBegin();try{const zip=new JSZip();const n=await renderListingColors(zip,'');
+    $('#busy').textContent='Zipping…';const z=await zip.generateAsync({type:'blob'});await saveFile(safeName(baseName())+'-etsy-listing-set.zip',z);await expBump(expTake());
     toast(n+' images, numbered in listing order.');
-  }catch(e){toast(e.message||'Listing set failed.');}finally{$('#busy').textContent='Rendering…';busy(false);}
+  }catch(e){toast(e.message||'Listing set failed.');}finally{EXPC=null;$('#busy').textContent='Rendering…';busy(false);}
 };
 
 /* ---------- batch designs ---------- */
@@ -2703,6 +2716,7 @@ $('#btn-batch').onclick=async()=>{
   if(!fronts.length){toast('Select at least one front photo.');return;}
   const keepD=designs.front, keepPL={...PL.front}, keepP={fold:P.fold,shade:P.shade,opacity:P.opacity}, keepSlot=slot;
   busy(true);$('#btn-batch').disabled=true;
+  const bumps=[];expBegin();
   try{const zip=new JSZip();let n=0;const total=batchFiles.length*(fronts.length+sleeves.length);
     for(const f of batchFiles){
       let d;try{d=await loadDesignFile(f);}catch(e){toast('Skipped '+f.name);continue;}
@@ -2710,10 +2724,11 @@ $('#btn-batch').onclick=async()=>{
       const folder=zip.folder(safeName(f.name.replace(/\.[^.]+$/,'')));
       for(const t of [...fronts,...sleeves]){$('#busy').textContent='Rendering '+(++n)+' of '+total+'…';
         const b=await renderFull(t);folder.file(safeName(f.name.replace(/\.[^.]+$/,'')+'-'+t.name)+sizeTag()+'.jpg',b);await new Promise(r=>setTimeout(r,0));}
+      bumps.push(expTake());
     }
-    $('#busy').textContent='Zipping…';const z=await zip.generateAsync({type:'blob'});await saveFile('mockups-batch.zip',z);
+    $('#busy').textContent='Zipping…';const z=await zip.generateAsync({type:'blob'});await saveFile('mockups-batch.zip',z);EXPC=null;for(const ids of bumps)await expBump(ids);
   }catch(e){toast('Batch export failed.');}
-  finally{designs.front=keepD;Object.assign(PL.front,keepPL);Object.assign(P,keepP);setSlot(keepSlot);designCache.key='';$('#busy').textContent='Rendering…';busy(false);$('#btn-batch').disabled=false;scheduleRender();}
+  finally{EXPC=null;designs.front=keepD;Object.assign(PL.front,keepPL);Object.assign(P,keepP);setSlot(keepSlot);designCache.key='';$('#busy').textContent='Rendering…';busy(false);$('#btn-batch').disabled=false;scheduleRender();}
 };
 
 /* ---------- slideshow video ---------- */
@@ -2883,17 +2898,17 @@ $('#pf-kit').onclick=async()=>{
   if(!shown().some(x=>viewOf(x)==='front'&&!excluded.has(x.id))){toast('Pick at least one front photo in the studio first.');return;}
   {const un=shown().filter(x=>!excluded.has(x.id)&&!isApproved(x));if(un.length&&!confirm(un.length+' photo'+(un.length>1?'s are':' is')+' not locked yet, so the print spots haven’t been checked on '+(un.length>1?'them':'it')+'.\n\nOK = make the kits anyway\nCancel = go back and lock their print areas first (the ✓ on each thumbnail)'))return;}
   const keep={designs:{...designs},PL:JSON.parse(JSON.stringify(PL)),ts:TS.on,slot,linked:PF.linked};
-  busy(true);$('#pf-kit').disabled=true;const zip=new JSZip(),fails=[];let done=0,imgs=0;const list=[...PFSEL.entries()];
+  busy(true);$('#pf-kit').disabled=true;const zip=new JSZip(),fails=[];let done=0,imgs=0;const list=[...PFSEL.entries()];const bumps=[];expBegin();
   try{for(const [id,title] of list){done++;const lab='Product '+done+' of '+list.length;
       try{$('#busy').textContent=lab+' · loading artwork…';const r=await pfFetchProduct(id,null,{noSave:true});
         if(!r.usable.length||!r.slots.front&&!r.slots.left&&!r.slots.right){fails.push(title+' (no usable artwork)');continue;}
         pfApply(r);bindSlot('front');const folder=safeName(r.p.title)+'/';
         imgs+=await renderListingColors(zip,folder,lab);
-        zip.file(folder+'listing.txt','Product: '+r.p.title+'\nPrintify product ID: '+r.p.id+'\nImages are numbered in Etsy listing order. 01 is the main photo.\n');
-      }catch(e){fails.push(title+' ('+(e.message||'failed')+')');}}
-    if(imgs){$('#busy').textContent='Zipping…';const z=await zip.generateAsync({type:'blob'});await saveFile('listing-kits-'+new Date().toISOString().slice(0,10)+'.zip',z);}
+        bumps.push(expTake());zip.file(folder+'listing.txt','Product: '+r.p.title+'\nPrintify product ID: '+r.p.id+'\nImages are numbered in Etsy listing order. 01 is the main photo.\n');
+      }catch(e){expTake();fails.push(title+' ('+(e.message||'failed')+')');}}
+    if(imgs){$('#busy').textContent='Zipping…';const z=await zip.generateAsync({type:'blob'});await saveFile('listing-kits-'+new Date().toISOString().slice(0,10)+'.zip',z);EXPC=null;for(const ids of bumps)await expBump(ids);}
     toast((done-fails.length)+' listing kit'+(done-fails.length===1?'':'s')+', '+imgs+' images.'+(fails.length?' Skipped: '+fails.join('; '):''),fails.length?8000:4500);
-  }finally{Object.assign(designs,keep.designs);for(const k of ['front','left','right','back'])PL[k]=keep.PL[k];TS.on=keep.ts;PF.linked=keep.linked;designCache.key='';setSlot(keep.slot);
+  }finally{EXPC=null;Object.assign(designs,keep.designs);for(const k of ['front','left','right','back'])PL[k]=keep.PL[k];TS.on=keep.ts;PF.linked=keep.linked;designCache.key='';setSlot(keep.slot);
     $('#busy').textContent='Rendering…';busy(false);pfSelUI();scheduleRender();scheduleGrid();}
 };
 (()=>{const sp=$('#split');if(!sp)return;const rw=LS.get('rw',340);document.documentElement.style.setProperty('--rw',rw+'px');
