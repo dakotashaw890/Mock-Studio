@@ -73,6 +73,7 @@ button.big{padding:11px 18px;font-size:14.5px}
 button.pill{border-radius:999px;padding:6px 13px}
 .fsel-row{gap:6px;flex-wrap:nowrap;align-items:flex-end;margin-bottom:8px}.fsel{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted);flex:1 1 0;min-width:0;max-width:160px}.fsel select{width:100%;min-width:0;padding:5px 4px;font-size:12.5px}
 .dir-sel{padding:3px 6px;font-size:12px;width:auto}
+#pane-left #mp-card #sel-ctl{gap:4px;flex-wrap:nowrap}#pane-left #mp-card #sel-ctl button.pill{flex:1 1 auto;min-width:0;padding:3px 6px;font-size:11.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button.pill.on{background:color-mix(in srgb,var(--accent) 16%,var(--btn));color:#ffd3bb;border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
 button.ok{border-color:color-mix(in srgb,var(--ok) 60%,transparent);color:#86efac;background:color-mix(in srgb,var(--ok) 12%,var(--btn))}
 button:disabled{opacity:.45;cursor:not-allowed}
@@ -252,6 +253,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           <label id="turn-row" class="row" style="display:none;gap:8px;align-items:center" title="Turn the logo around the arm to match how the body is facing">Arm turn
             <input type="range" id="turn-in" min="-60" max="60" step="5" value="0" style="width:140px"><span id="turn-v" class="status">0°</span></label>
           <span class="status" id="tname"></span>
+          <select id="t-sex" class="dir-sel" title="Man or woman. Fixes which Gender filter this photo shows under."></select>
           <select id="t-dir" class="dir-sel" title="Which way this model faces. Auto = what the studio detected. Behind makes it a back photo that takes the Back design."></select>
         </div>
         <div class="row" id="edit-actions" style="display:none;margin-top:8px;gap:6px;padding:8px;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:10px;background:color-mix(in srgb,var(--accent) 7%,transparent)">
@@ -271,8 +273,8 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           <label class="fsel" title="Which way the model faces. Left / Right = turned toward that edge of the photo.">Angle<select id="f-angle"><option value="all">Any</option><option value="straight">Straight</option><option value="left">Angle left</option><option value="right">Angle right</option><option value="behind">Behind</option></select></label>
           <label class="fsel">View<select id="f-view"><option value="strip">Strip</option><option value="grid">Grid preview</option></select></label>
         </div>
-        <div class="row" style="justify-content:flex-end;margin-bottom:8px">
-          <div class="row small" id="sel-ctl" style="gap:6px"><button class="pill" id="sel-all" title="Tick every photo in this list">Select all</button><button class="pill" id="sel-none" title="Untick every photo in this list">Unselect all</button><button class="pill" id="sel-only" title="Show only ticked photos">Selected only</button></div>
+        <div style="margin-bottom:8px">
+          <div class="row small" id="sel-ctl"><button class="pill" id="sel-all" title="Tick every photo in this list">Select all</button><button class="pill" id="sel-none" title="Untick every photo in this list">Clear</button><button class="pill" id="sel-only" title="Show only ticked photos">Selected only</button></div>
         </div>
         <div class="thumbs" id="thumbs"></div>
         <div class="grid" id="grid" style="display:none"></div>
@@ -1456,7 +1458,7 @@ function autoDir(t){const f=t.facing||t._facing;if(f==='left'||f==='right')retur
 function dirMatch(t,d){return d==='all'||faceDir(t)===d;}
 let selOnly=false;
 function shown(){if(GPE.on)return GPE.vts;return baseShown().filter(t=>!selOnly||!excluded.has(t.id));}
-function baseShown(){return templates.filter(t=>dirMatch(t,dirFilter)).filter(t=>kindFilter==='all'||(kindFilter==='mine'?!t.builtin:kindFilter==='sleeves'?isSide(t):kindFilter==='hoodie'?t.kind==='hoodie':(t.group===kindFilter||t.sex===kindFilter)));}
+function baseShown(){return templates.filter(t=>dirMatch(t,dirFilter)).filter(t=>kindFilter==='all'||(kindFilter==='mine'?!t.builtin:kindFilter==='sleeves'?isSide(t):kindFilter==='hoodie'?t.kind==='hoodie':sexOf(t)===kindFilter));}
 function setStoreStatus(msg){$('#store-status').textContent=msg;}
 let builtins=[];
 async function initStore(){
@@ -1470,7 +1472,7 @@ let memMine=[],hiddenTpls=[],mpFilter='all',mpDir='all',mpHid=false;
 async function reload(){
   const quads=LS.get('quads',{}), names=LS.get('names',{}), hidden=LS.get('hidden',[]);
   const bAll=builtins.map((t,i)=>{const sl={...(t.sleeves||{})};for(const k of ['left','right'])if(quads[t.id+':'+k])sl[k]={quad:quads[t.id+':'+k]};
-    return {...t,builtin:true,seedSleeves:Object.fromEntries(Object.entries(t.sleeves||{}).map(([k,v])=>[k,v.quad])),origQuad:t.quad,quad:quads[t.id]||t.quad,dirOv:LS.get('dirOv',{})[t.id]||null,exports:+LS.get('exports',{})[t.id]||0,sleeves:sl,custom:!!(quads[t.id]||quads[t.id+':left']||quads[t.id+':right']||LS.get('turns',{})[t.id+':left']!=null||LS.get('turns',{})[t.id+':right']!=null),name:names[t.id]||t.name,createdAt:i};});
+    return {...t,group:LS.get('sexOv',{})[t.id]||t.group,builtin:true,seedSleeves:Object.fromEntries(Object.entries(t.sleeves||{}).map(([k,v])=>[k,v.quad])),origQuad:t.quad,quad:quads[t.id]||t.quad,dirOv:LS.get('dirOv',{})[t.id]||null,exports:+LS.get('exports',{})[t.id]||0,sleeves:sl,custom:!!(quads[t.id]||quads[t.id+':left']||quads[t.id+':right']||LS.get('turns',{})[t.id+':left']!=null||LS.get('turns',{})[t.id+':right']!=null),name:names[t.id]||t.name,createdAt:i};});
   let mine=[];
   if(idb){try{mine=(await idbTx('readonly',st=>st.getAll()))||[];}catch(e){mine=[];}}
   for(const m of mine){if(!localImgs.has(m.id))localImgs.set(m.id,URL.createObjectURL(m.blob));}
@@ -1545,6 +1547,16 @@ function fillDirSel(sel,t){sel.textContent='';const a=viewOf(t)==='back'?null:au
   const opts=[['','Auto'+(a?' ('+DIR_LAB[a]+')':'')],['straight',DIR_LAB.straight],['left',DIR_LAB.left],['right',DIR_LAB.right]];if(!t.builtin)opts.push(['behind',DIR_LAB.behind]);
   for(const [v,l] of opts){const o=document.createElement('option');o.value=v;o.textContent='Angle: '+l;sel.append(o);}
   sel.value=viewOf(t)==='back'?'behind':(t.dirOv||'');}
+// per-photo gender: fixes photos sorted into the wrong Gender filter
+function sexOf(t){const v=t.sex==='men'||t.sex==='women'?t.sex:t.group==='men'||t.group==='women'?t.group:null;return v||(/\bwoman\b/i.test(t.name||'')?'women':/\bman\b/i.test(t.name||'')?'men':null);}
+function fillSexSel(sel,t){sel.textContent='';const cur=sexOf(t);if(!cur){const o=document.createElement('option');o.value='';o.textContent='Gender: ?';sel.append(o);}
+  for(const [v,l] of [['men','Man'],['women','Woman']]){const o=document.createElement('option');o.value=v;o.textContent='Gender: '+l;sel.append(o);}sel.value=cur||'';}
+async function setSexOv(t,v){if(v!=='men'&&v!=='women')return;
+  if(t.builtin){const o=LS.get('sexOv',{});o[t.id]=v;LS.set('sexOv',o);t.group=v;}
+  else{t.sex=v;if(!memoryMode)await tplPatch(t.id,{sex:v});else{const m=memMine.find(x=>x.id===t.id);if(m)m.sex=v;}}}
+function sexChanged(t){toast('Set to '+(sexOf(t)==='women'?'Woman':'Man')+'.');
+  if(kindFilter==='men'||kindFilter==='women')studioFilterChanged();else{renderThumbs();if(gridOn)renderGrid();}
+  scheduleRender();renderList();const ss=$('#t-sex'),c=curT();if(ss&&c)fillSexSel(ss,c);try{updateDlCount();}catch(e){}}
 function dirChanged(t){const d=faceDir(t);toast(viewOf(t)==='back'?'Set to Behind. It now takes the Back design.':t.dirOv?'Angle set to '+DIR_LAB[t.dirOv]+'.':'Angle back to auto.');
   if(dirFilter!=='all'&&!dirMatch(t,dirFilter))studioFilterChanged();else{renderThumbs();if(gridOn)renderGrid();}
   renderList();const ds=$('#t-dir'),c=curT();if(ds&&c)fillDirSel(ds,c);try{updateDlCount();}catch(e){}}
@@ -1612,6 +1624,7 @@ async function renderView(){try{undoUI();}catch(e){}
   REC_BOX=true;LASTBOX={};try{renderTo(pack,t,vctx,editMode?{slot:editSlot,quad:editQuad,turn:CHEST(editSlot)?null:editTurn}:null);}finally{REC_BOX=false;}
   if(!editMode){stamp(vctx.canvas);drawLogoHandles(vctx);drawBrush(vctx);drawCrop(vctx);}
   if(editMode)drawHandles(editQuad,pack);
+  {const ss=$('#t-sex');if(ss){fillSexSel(ss,t);ss.onchange=()=>setSexOv(t,ss.value).then(()=>sexChanged(t)).catch(()=>toast('Couldn\'t save that.'));}}
   {const ds=$('#t-dir');if(ds){fillDirSel(ds,t);ds.onchange=()=>setDirOv(t,ds.value).then(()=>dirChanged(t)).catch(()=>toast('Couldn\'t save that.'));}}
   $('#tname').textContent=t.name+' · '+(t.kind==='hoodie'?'Hoodie':'Tee')+(viewOf(t)!=='front'?' · '+SLOT_NAMES[viewOf(t)]:'');
 }
@@ -1680,7 +1693,7 @@ function renderThumbs(){setTimeout(approveUI,0);setTimeout(()=>{try{shirtUI();}c
   }
   if(!shown().length){const p=document.createElement('p');p.className='small muted';p.textContent='No photos of this type yet.';box.append(p);}
 }
-function mpMatch(t){return dirMatch(t,mpDir)&&(mpFilter==='all'||t.group===mpFilter||t.sex===mpFilter);}
+function mpMatch(t){return dirMatch(t,mpDir)&&(mpFilter==='all'||sexOf(t)===mpFilter);}
 function renderList(){
   const box=$('#tlist');box.textContent='';const hid=mpHid;
   $('#mf-hidden').classList.toggle('on',hid);$('#mp-hid-n').textContent=hiddenTpls.length?' '+hiddenTpls.length:'';
@@ -1700,12 +1713,14 @@ function renderList(){
     const row=document.createElement('div');row.className='row';
     const dsel=document.createElement('select');dsel.className='dir-sel';dsel.title='Which way this model faces. Behind makes it a back photo that takes the Back design.';fillDirSel(dsel,t);
     dsel.onchange=()=>setDirOv(t,dsel.value).then(()=>dirChanged(t)).catch(()=>toast('Couldn\'t save that.'));
+    const ssel=document.createElement('select');ssel.className='dir-sel';ssel.title='Man or woman. Fixes the Gender filter for this photo.';fillSexSel(ssel,t);
+    ssel.onchange=()=>setSexOv(t,ssel.value).then(()=>sexChanged(t)).catch(()=>toast('Couldn\'t save that.'));
     const e=document.createElement('button');e.textContent='View';e.onclick=()=>viewOpen(t.id);im.style.cursor='zoom-in';im.onclick=()=>viewOpen(t.id);
     const hb=document.createElement('button');hb.textContent='Hide';hb.title='Take it out of the studio and AI color batches. Bring it back from the Hidden filter.';
     hb.onclick=()=>hideTemplate(t).then(()=>toast('Hidden. Restore it from the Hidden filter.')).catch(()=>toast('Couldn\'t hide it.'));
     row.append(e,hb);
     if(!t.builtin){const x=document.createElement('button');x.textContent='Delete';x.className='danger';x.onclick=()=>removeTpl(t);row.append(x);}
-    if(t.builtin&&t.custom){const r=document.createElement('button');r.textContent='Reset area';r.onclick=()=>resetQuad(t).then(()=>toast('Print area reset.'));row.append(r);}b.append(inp,badge,dsel,row);d.append(im,b);box.append(d);
+    if(t.builtin&&t.custom){const r=document.createElement('button');r.textContent='Reset area';r.onclick=()=>resetQuad(t).then(()=>toast('Print area reset.'));row.append(r);}b.append(inp,badge,ssel,dsel,row);d.append(im,b);box.append(d);
   }
 }
 async function removeTpl(t){const ok=t.builtin?await confirmDlg('Hide “'+t.name+'”?','It won\'t show in the studio. You can bring it back from the Hidden filter on the Model photos tab.','Hide'):await confirmDlg('Delete “'+t.name+'”?',(CS.uid?'This removes the photo, its shirt colors and its print area from your account on every computer.':'This removes the photo, its shirt colors and its print area from this browser.')+' It can\'t be undone.');if(!ok)return false;try{await deleteTemplate(t);toast(t.builtin?'Hidden.':'Deleted.');return true;}catch(err){toast('Couldn\'t remove it.');return false;}}
@@ -1937,8 +1952,8 @@ $('#btn-apply-sim').onclick=async()=>{
   const t=curT();if(!t)return;const s=editSlot,o=quadStats(editOrig),n=quadStats(editQuad);
   const dx=(n.c.x-o.c.x)/o.w,dy=(n.c.y-o.c.y)/o.h,sw=n.w/o.w,sh=n.h/o.h;
   /* "similar" = same kind of shot, same sex, same direction: women facing right, women facing left, men facing right, men facing left */
-  const sexOf=x=>(x.group||x.sex||'')==='women'||/woman/i.test(x.name||'')?'women':'men',dirOf=x=>x.facing||x._facing||'front',sx=sexOf(t),dr=dirOf(t);
-  const others=templates.filter(x=>x.id!==t.id&&!x.scene&&(viewOf(t)==='front'?viewOf(x)==='front':viewOf(x)===s)&&sexOf(x)===sx&&dirOf(x)===dr&&areaOf(x,s));
+  const sx0=x=>sexOf(x)||'men',dirOf=x=>x.facing||x._facing||'front',sx=sx0(t),dr=dirOf(t);
+  const others=templates.filter(x=>x.id!==t.id&&!x.scene&&(viewOf(t)==='front'?viewOf(x)==='front':viewOf(x)===s)&&sx0(x)===sx&&dirOf(x)===dr&&areaOf(x,s));
   const grp=sx+(dr==='front'?' facing the camera':' facing '+dr);
   if(!others.length){await saveArea(t,s,editQuad);endEdit();toast('Saved. No other photos of '+grp+'.');scheduleGrid();return;}
   if(!await confirmDlg('Apply to '+others.length+' more photos of '+grp+'?','The same move and resize is applied to the '+SLOT_NAMES[s].toLowerCase()+' print area on every other photo of '+grp+'. Reset area undoes it per photo.','Apply'))return;
