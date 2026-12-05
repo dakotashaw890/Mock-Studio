@@ -3158,7 +3158,7 @@ function mdlQueue(id,isNew){if(!CS.uid||!sb||memoryMode)return;clearTimeout(MS.t
 async function mdlPush(r,upload){const path=CS.uid+'/'+r.id+'.jpg';
   if(upload){const up=await sb.storage.from('models').upload(path,r.blob,{upsert:true,contentType:r.blob.type||'image/jpeg'});if(up.error)throw up.error;}
   const {error}=await sb.from('model_photos').upsert({user_id:CS.uid,id:r.id,meta:mdlMeta(r),path,deleted:false,updated_at:new Date(r.updatedAt||r.createdAt||Date.now()).toISOString()});if(error)throw error;}
-async function colPush(c){if(!CS.uid||!sb)return;try{const path=CS.uid+'/c/'+c.model_id+'~'+c.hex.slice(1)+'.jpg';
+async function colPush(c){if(!CS.uid||!sb)return;try{const path=CS.uid+'/c/'+String(c.model_id).replace(/[^\w.-]/g,'_')+'_'+c.hex.slice(1)+'.jpg'; // Supabase file names can't hold '~'
   const up=await sb.storage.from('models').upload(path,c.blob,{upsert:true,contentType:'image/jpeg'});if(up.error)throw up.error;
   await sb.from('model_colors').upsert({user_id:CS.uid,model_id:c.model_id,hex:c.hex,path});}catch(e){console.warn('color sync',e);}}
 async function mdlSync(){if(!CS.uid||!sb||memoryMode||!idb)return;if(MS.busy){MS.again=true;return;}MS.busy=true;let changed=false;
