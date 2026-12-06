@@ -2200,7 +2200,7 @@ let libRows=[];
 async function libOpen(){$('#lib').classList.add('on');$('#acct-menu').classList.remove('on');
   if(!sb||!CS.uid){$('#lib-note').textContent='Log in (top right) to keep a library of your designs in your account.';$('#lib-grid').textContent='';return;}
   $('#lib-grid').textContent='Loading…';
-  const {data,error}=await sb.from('design_library').select('id,name,path,width,height,thumb,created_at').order('created_at',{ascending:false});
+  const {data,error}=await sbAll(()=>sb.from('design_library').select('id,name,path,width,height,thumb,created_at').order('created_at',{ascending:false}).order('id'));
   if(error){$('#lib-grid').textContent='Couldn\'t load your library.';return;}libRows=data||[];libRender();}
 function libRender(){const q=$('#lib-q').value.trim().toLowerCase(),box=$('#lib-grid');box.textContent='';
   const rows=libRows.filter(r=>!q||r.name.toLowerCase().includes(q));
@@ -3177,13 +3177,15 @@ async function mdlPush(r,upload){const path=CS.uid+'/'+r.id+'.jpg';
 async function colPush(c){if(!CS.uid||!sb)return;try{const path=CS.uid+'/c/'+String(c.model_id).replace(/[^\w.-]/g,'_')+'_'+c.hex.slice(1)+'.jpg'; // Supabase file names can't hold '~'
   const up=await sb.storage.from('models').upload(path,c.blob,{upsert:true,contentType:'image/jpeg'});if(up.error)throw up.error;
   await sb.from('model_colors').upsert({user_id:CS.uid,model_id:c.model_id,hex:c.hex,path});}catch(e){console.warn('color sync',e);}}
+// Supabase returns at most 1000 rows per request: read a whole table page by page
+async function sbAll(mk){const out=[];for(let from=0;;from+=1000){const {data,error}=await mk().range(from,from+999);if(error)return {data:null,error};out.push(...(data||[]));if(!data||data.length<1000)return {data:out,error:null};}}
 async function mdlSync(){if(!CS.uid||!sb||memoryMode||!idb)return;if(MS.busy){MS.again=true;return;}MS.busy=true;let changed=false;
   try{for(const id of LS.get('mdldel',[])){ // deletions made here
       const {data:cs}=await sb.from('model_colors').select('path').eq('model_id',id);const paths=[CS.uid+'/'+id+'.jpg',...(cs||[]).map(c=>c.path)];
       await sb.storage.from('models').remove(paths);await sb.from('model_colors').delete().eq('model_id',id);
       const {error}=await sb.from('model_photos').upsert({user_id:CS.uid,id,meta:{},path:paths[0],deleted:true,updated_at:new Date().toISOString()});
       if(!error)LS.set('mdldel',LS.get('mdldel',[]).filter(x=>x!==id));}
-    const {data:rows,error}=await sb.from('model_photos').select('id,meta,path,deleted,updated_at');if(error)throw error;
+    const {data:rows,error}=await sbAll(()=>sb.from('model_photos').select('id,meta,path,deleted,updated_at').order('id'));if(error)throw error;
     const local=(await idbTx('readonly',st=>st.getAll()))||[];const lm=new Map(local.map(r=>[r.id,r])),rm=new Map(rows.map(r=>[r.id,r]));
     for(const r of rows){const l=lm.get(r.id),rt=Date.parse(r.updated_at);
       if(r.deleted){if(l){await idbTx('readwrite',st=>st.delete(r.id));await colDropModel(r.id);localImgs.delete(r.id);changed=true;}continue;}
@@ -3199,7 +3201,7 @@ async function mdlSync(){if(!CS.uid||!sb||memoryMode||!idb)return;if(MS.busy){MS
       if(confirm(ask.length+' model photo'+(ask.length>1?'s are':' is')+' saved only on this computer and not in your account. They were probably deleted on your other computer.\n\nOK = remove them from this computer\nCancel = keep them and add them to your account')){
         for(const l of ask){await idbTx('readwrite',st=>st.delete(l.id));await colDropModel(l.id);localImgs.delete(l.id);}changed=true;toast('Removed '+ask.length+' old photo'+(ask.length>1?'s':'')+' from this computer.');}
       else{LS.set('mdlkeep',[...keep,...ask.map(l=>l.id)]);for(const l of ask)await mdlPush(l,true);}}
-    const {data:crows}=await sb.from('model_colors').select('model_id,hex,path');const lc=(await colTx('readonly',st=>st.getAll()).catch(()=>[]))||[];
+    const {data:crows,error:cerr}=await sbAll(()=>sb.from('model_colors').select('model_id,hex,path').order('model_id').order('hex'));if(cerr)throw cerr;const lc=(await colTx('readonly',st=>st.getAll()).catch(()=>[]))||[];
     const lk=new Set(lc.map(c=>c.k)),rk=new Set((crows||[]).map(c=>colKey(c.model_id,c.hex)));
     for(const c of crows||[]){if(lk.has(colKey(c.model_id,c.hex)))continue;const {data:b,error:e}=await sb.storage.from('models').download(c.path);if(e||!b)continue;await colPut(c.model_id,c.hex,b,false);changed=true;}
     for(const c of lc)if(!rk.has(c.k))await colPush(c);
@@ -3292,7 +3294,7 @@ async function gpSync(){if(!CS.uid||!sb)return;if(GS.busy){GS.again=true;return;
       const files=[CS.uid+'/g/'+id+'.jpg',...new Set(((row&&row.meta&&row.meta.people)||[]).map(p=>p.d&&p.d.path).filter(Boolean))];
       await sb.storage.from('models').remove(files);const {error}=await sb.from('group_photos').upsert({user_id:CS.uid,id,meta:{},path:files[0],deleted:true,updated_at:new Date().toISOString()});
       if(!error)LS.set('gpdel',LS.get('gpdel',[]).filter(x=>x!==id));}
-    const {data:rows,error}=await sb.from('group_photos').select('id,meta,path,deleted,updated_at');if(error)throw error;
+    const {data:rows,error}=await sbAll(()=>sb.from('group_photos').select('id,meta,path,deleted,updated_at').order('id'));if(error)throw error;
     const local=(await gpTx('readonly',st=>st.getAll()))||[],lm=new Map(local.map(r=>[r.id,r])),rm=new Map(rows.map(r=>[r.id,r]));
     const dl=async path=>{const {data:b,error:e}=await sb.storage.from('models').download(path);return e?null:b;};
     for(const r of rows){const l=lm.get(r.id),rt=Date.parse(r.updated_at);
