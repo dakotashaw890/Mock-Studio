@@ -269,6 +269,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
       <div class="card" id="mp-card">
         <h2 style="margin:0 0 8px">Model photos</h2>
         <div class="row fsel-row" id="kind-filter">
+          <label class="fsel">Type<select id="f-type"><option value="all">All</option><option value="tee">T-shirt</option><option value="hoodie">Hoodie</option><option value="longsleeve">Long sleeve</option><option value="headwear">Headwear</option><option value="tank">Tank top</option></select></label>
           <label class="fsel">Gender<select id="f-gender"><option value="all">All</option><option value="men">Men</option><option value="women">Women</option></select></label>
           <label class="fsel" title="Which way the model faces. Left / Right = turned toward that edge of the photo.">Angle<select id="f-angle"><option value="all">Any</option><option value="straight">Straight</option><option value="left">Angle left</option><option value="right">Angle right</option><option value="behind">Behind</option></select></label>
           <label class="fsel">View<select id="f-view"><option value="strip">Strip</option><option value="grid">Grid preview</option></select></label>
@@ -421,12 +422,13 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
 <section class="tab" id="tab-templates">
   <div class="card">
     <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">Your model photos</h2><button class="primary" id="tl-upload">+ Upload model photos</button></div>
-    <div class="row fsel-row" id="mp-filter" style="margin-bottom:10px"><label class="fsel">Gender<select id="mf-gender"><option value="all">All</option><option value="men">Men</option><option value="women">Women</option></select></label><label class="fsel" title="Which way the model faces. Left / Right = turned toward that edge of the photo.">Angle<select id="mf-angle"><option value="all">Any</option><option value="straight">Straight</option><option value="left">Angle left</option><option value="right">Angle right</option><option value="behind">Behind</option></select></label><button class="pill" id="mf-hidden" style="align-self:flex-end">Hidden<span id="mp-hid-n" class="muted"></span></button></div>
+    <div class="row fsel-row" id="mp-filter" style="margin-bottom:10px"><label class="fsel">Type<select id="mf-type"><option value="all">All</option><option value="tee">T-shirt</option><option value="hoodie">Hoodie</option><option value="longsleeve">Long sleeve</option><option value="headwear">Headwear</option><option value="tank">Tank top</option></select></label><label class="fsel">Gender<select id="mf-gender"><option value="all">All</option><option value="men">Men</option><option value="women">Women</option></select></label><label class="fsel" title="Which way the model faces. Left / Right = turned toward that edge of the photo.">Angle<select id="mf-angle"><option value="all">Any</option><option value="straight">Straight</option><option value="left">Angle left</option><option value="right">Angle right</option><option value="behind">Behind</option></select></label><button class="pill" id="mf-hidden" style="align-self:flex-end">Hidden<span id="mp-hid-n" class="muted"></span></button></div>
     <p class="small muted" id="mp-hid-note" style="display:none;margin:0 0 10px">Hidden photos stay out of the studio and exports. Nothing here is deleted. Restore any you want back.</p>
     <div id="mp-up" style="display:none;margin:0 0 10px;padding:10px;border:1px solid var(--line,#333);border-radius:10px">
       <div class="small" style="margin-bottom:8px">Upload model photos <span class="muted">(plain blank shirt, chest visible, JPG/PNG/WebP; you can pick several)</span></div>
       <label class="file" style="margin-bottom:8px"><input type="file" id="mp-up-file" accept="image/png,image/jpeg,image/webp" multiple><strong id="mp-up-label">Choose photos</strong></label>
       <div class="row small" style="gap:8px;flex-wrap:wrap;align-items:center">
+        <select id="mp-up-kind" title="What the model is wearing"><option value="tee">T-shirt</option><option value="hoodie">Hoodie</option><option value="longsleeve">Long sleeve</option><option value="headwear">Headwear</option><option value="tank">Tank top</option></select>
         <select id="mp-up-sex"><option value="women">Woman</option><option value="men">Man</option></select>
         <select id="mp-up-facing"><option value="">Facing the camera</option><option value="right">Turned right</option><option value="left">Turned left</option><option value="behind">From behind</option></select>
         <span style="flex:1"></span><button class="small" id="mp-up-close">Close</button><button class="small primary" id="mp-up-go" disabled>Upload</button>
@@ -605,7 +607,7 @@ const DEFAULTS = {size:.85, y:.04, x:0, fold:.45, shade:.75, opacity:.94};
 let memoryMode=false;
 var colorUrls=new Map(),colorImgCache=new Map();const colKey=(id,hex)=>id+'|'+hex;
 var CQ=window.CQ={list:[],run:false,cur:null,done:0,fail:0,err:'',cancel:false,paused:false};
-let templates=[],poseTemplates=[]; let curId=null; let kindFilter='all',dirFilter='all';
+let templates=[],poseTemplates=[]; let curId=null; let kindFilter='all',dirFilter='all',typeFilter='all';
 const imgCache=new Map(), packCache=new Map(), localImgs=new Map(), colorPacks=new Map(), maskImgs=new Map();
 let design=null; // active slot's design
 const designs={front:null,left:null,right:null,back:null};
@@ -1458,7 +1460,7 @@ function autoDir(t){const f=t.facing||t._facing;if(f==='left'||f==='right')retur
 function dirMatch(t,d){return d==='all'||faceDir(t)===d;}
 let selOnly=false;
 function shown(){if(GPE.on)return GPE.vts;return baseShown().filter(t=>!selOnly||!excluded.has(t.id));}
-function baseShown(){return templates.filter(t=>dirMatch(t,dirFilter)).filter(t=>kindFilter==='all'||(kindFilter==='mine'?!t.builtin:kindFilter==='sleeves'?isSide(t):kindFilter==='hoodie'?t.kind==='hoodie':sexOf(t)===kindFilter));}
+function baseShown(){return templates.filter(t=>dirMatch(t,dirFilter)).filter(t=>typeFilter==='all'||kindOf(t)===typeFilter).filter(t=>kindFilter==='all'||(kindFilter==='mine'?!t.builtin:kindFilter==='sleeves'?isSide(t):kindFilter==='hoodie'?t.kind==='hoodie':sexOf(t)===kindFilter));}
 function setStoreStatus(msg){$('#store-status').textContent=msg;}
 let builtins=[];
 async function initStore(){
@@ -1468,11 +1470,11 @@ async function initStore(){
   if(!idb){memoryMode=true;setStoreStatus(IDB_LOCKED?'Your saved photos are locked by another Fit & Print tab or window. Close the others, then refresh this page.':'This browser won\'t save photos you add. They\'ll disappear when you close the page.');}
   await reload();
 }
-let memMine=[],hiddenTpls=[],mpFilter='all',mpDir='all',mpHid=false;
+let memMine=[],hiddenTpls=[],mpFilter='all',mpDir='all',mpHid=false,mpType='all';
 async function reload(){
   const quads=LS.get('quads',{}), names=LS.get('names',{}), hidden=LS.get('hidden',[]);
   const bAll=builtins.map((t,i)=>{const sl={...(t.sleeves||{})};for(const k of ['left','right'])if(quads[t.id+':'+k])sl[k]={quad:quads[t.id+':'+k]};
-    return {...t,group:LS.get('sexOv',{})[t.id]||t.group,builtin:true,seedSleeves:Object.fromEntries(Object.entries(t.sleeves||{}).map(([k,v])=>[k,v.quad])),origQuad:t.quad,quad:quads[t.id]||t.quad,dirOv:LS.get('dirOv',{})[t.id]||null,exports:+LS.get('exports',{})[t.id]||0,sleeves:sl,custom:!!(quads[t.id]||quads[t.id+':left']||quads[t.id+':right']||LS.get('turns',{})[t.id+':left']!=null||LS.get('turns',{})[t.id+':right']!=null),name:names[t.id]||t.name,createdAt:i};});
+    return {...t,group:LS.get('sexOv',{})[t.id]||t.group,kind:LS.get('kindOv',{})[t.id]||t.kind,builtin:true,seedSleeves:Object.fromEntries(Object.entries(t.sleeves||{}).map(([k,v])=>[k,v.quad])),origQuad:t.quad,quad:quads[t.id]||t.quad,dirOv:LS.get('dirOv',{})[t.id]||null,exports:+LS.get('exports',{})[t.id]||0,sleeves:sl,custom:!!(quads[t.id]||quads[t.id+':left']||quads[t.id+':right']||LS.get('turns',{})[t.id+':left']!=null||LS.get('turns',{})[t.id+':right']!=null),name:names[t.id]||t.name,createdAt:i};});
   let mine=[];
   if(idb){try{mine=(await idbTx('readonly',st=>st.getAll()))||[];}catch(e){mine=[];}}
   for(const m of mine){if(!localImgs.has(m.id))localImgs.set(m.id,URL.createObjectURL(m.blob));}
@@ -1548,6 +1550,14 @@ function fillDirSel(sel,t){sel.textContent='';const a=viewOf(t)==='back'?null:au
   for(const [v,l] of opts){const o=document.createElement('option');o.value=v;o.textContent='Angle: '+l;sel.append(o);}
   sel.value=viewOf(t)==='back'?'behind':(t.dirOv||'');}
 // per-photo gender: fixes photos sorted into the wrong Gender filter
+// clothing type of a photo; anything unknown counts as a T-shirt
+const KINDS=[['tee','T-shirt'],['hoodie','Hoodie'],['longsleeve','Long sleeve'],['headwear','Headwear'],['tank','Tank top']];
+function kindOf(t){return KINDS.some(k=>k[0]===t.kind)?t.kind:'tee';}
+function kindName(t){return KINDS.find(k=>k[0]===kindOf(t))[1];}
+function fillKindSel(sel,t){sel.textContent='';for(const [v,l] of KINDS){const o=document.createElement('option');o.value=v;o.textContent='Type: '+l;sel.append(o);}sel.value=kindOf(t);}
+async function setKindOv(t,v){if(!KINDS.some(k=>k[0]===v))return;
+  if(t.builtin){const o=LS.get('kindOv',{});o[t.id]=v;LS.set('kindOv',o);t.kind=v;}
+  else{t.kind=v;if(!memoryMode)await tplPatch(t.id,{kind:v});else{const m=memMine.find(x=>x.id===t.id);if(m)m.kind=v;}}}
 function sexOf(t){const v=t.sex==='men'||t.sex==='women'?t.sex:t.group==='men'||t.group==='women'?t.group:null;return v||(/\bwoman\b/i.test(t.name||'')?'women':/\bman\b/i.test(t.name||'')?'men':null);}
 function fillSexSel(sel,t){sel.textContent='';const cur=sexOf(t);if(!cur){const o=document.createElement('option');o.value='';o.textContent='Gender: ?';sel.append(o);}
   for(const [v,l] of [['men','Man'],['women','Woman']]){const o=document.createElement('option');o.value=v;o.textContent='Gender: '+l;sel.append(o);}sel.value=cur||'';}
@@ -1626,7 +1636,7 @@ async function renderView(){try{undoUI();}catch(e){}
   if(editMode)drawHandles(editQuad,pack);
   {const ss=$('#t-sex');if(ss){fillSexSel(ss,t);ss.onchange=()=>setSexOv(t,ss.value).then(()=>sexChanged(t)).catch(()=>toast('Couldn\'t save that.'));}}
   {const ds=$('#t-dir');if(ds){fillDirSel(ds,t);ds.onchange=()=>setDirOv(t,ds.value).then(()=>dirChanged(t)).catch(()=>toast('Couldn\'t save that.'));}}
-  $('#tname').textContent=t.name+' · '+(t.kind==='hoodie'?'Hoodie':'Tee')+(viewOf(t)!=='front'?' · '+SLOT_NAMES[viewOf(t)]:'');
+  $('#tname').textContent=t.name+' · '+kindName(t)+(viewOf(t)!=='front'?' · '+SLOT_NAMES[viewOf(t)]:'');
 }
 function drawHandles(quad,pack){
   const pts=quad.map(p=>[p.x*pack.w,p.y*pack.h]);
@@ -1693,7 +1703,7 @@ function renderThumbs(){setTimeout(approveUI,0);setTimeout(()=>{try{shirtUI();}c
   }
   if(!shown().length){const p=document.createElement('p');p.className='small muted';p.textContent='No photos of this type yet.';box.append(p);}
 }
-function mpMatch(t){return dirMatch(t,mpDir)&&(mpFilter==='all'||sexOf(t)===mpFilter);}
+function mpMatch(t){return dirMatch(t,mpDir)&&(mpType==='all'||kindOf(t)===mpType)&&(mpFilter==='all'||sexOf(t)===mpFilter);}
 function renderList(){
   const box=$('#tlist');box.textContent='';const hid=mpHid;
   $('#mf-hidden').classList.toggle('on',hid);$('#mp-hid-n').textContent=hiddenTpls.length?' '+hiddenTpls.length:'';
@@ -1709,10 +1719,12 @@ function renderList(){
       im.style.opacity='.6';b.append(nm,row);d.append(im,b);box.append(d);continue;}
     const inp=document.createElement('input');inp.type='text';inp.value=t.name;inp.maxLength=60;
     inp.onchange=()=>{const v=inp.value.trim();if(v&&v!==t.name)renameTemplate(t,v).catch(()=>toast('Couldn\'t rename.'));};
-    const badge=document.createElement('span');badge.className='badge';badge.textContent=(t.kind==='hoodie'?'Hoodie · ':'')+(t.builtin?'Built-in':'Yours')+(t.exports>0?' · exported '+t.exports+'×':'');
+    const badge=document.createElement('span');badge.className='badge';badge.textContent=(kindOf(t)!=='tee'?kindName(t)+' · ':'')+(t.builtin?'Built-in':'Yours')+(t.exports>0?' · exported '+t.exports+'×':'');
     const row=document.createElement('div');row.className='row';
     const dsel=document.createElement('select');dsel.className='dir-sel';dsel.title='Which way this model faces. Behind makes it a back photo that takes the Back design.';fillDirSel(dsel,t);
     dsel.onchange=()=>setDirOv(t,dsel.value).then(()=>dirChanged(t)).catch(()=>toast('Couldn\'t save that.'));
+    const ksel=document.createElement('select');ksel.className='dir-sel';ksel.title='What the model is wearing. Sets the Type filter for this photo.';fillKindSel(ksel,t);
+    ksel.onchange=()=>setKindOv(t,ksel.value).then(()=>{toast('Set to '+kindName(t)+'.');renderList();if(t.id===curId)scheduleRender();if(typeFilter!=='all')studioFilterChanged();else{renderThumbs();if(gridOn)renderGrid();}}).catch(()=>toast('Couldn\'t save that.'));
     const ssel=document.createElement('select');ssel.className='dir-sel';ssel.title='Man or woman. Fixes the Gender filter for this photo.';fillSexSel(ssel,t);
     ssel.onchange=()=>setSexOv(t,ssel.value).then(()=>sexChanged(t)).catch(()=>toast('Couldn\'t save that.'));
     const e=document.createElement('button');e.textContent='View';e.onclick=()=>viewOpen(t.id);im.style.cursor='zoom-in';im.onclick=()=>viewOpen(t.id);
@@ -1720,7 +1732,7 @@ function renderList(){
     hb.onclick=()=>hideTemplate(t).then(()=>toast('Hidden. Restore it from the Hidden filter.')).catch(()=>toast('Couldn\'t hide it.'));
     row.append(e,hb);
     if(!t.builtin){const x=document.createElement('button');x.textContent='Delete';x.className='danger';x.onclick=()=>removeTpl(t);row.append(x);}
-    if(t.builtin&&t.custom){const r=document.createElement('button');r.textContent='Reset area';r.onclick=()=>resetQuad(t).then(()=>toast('Print area reset.'));row.append(r);}b.append(inp,badge,ssel,dsel,row);d.append(im,b);box.append(d);
+    if(t.builtin&&t.custom){const r=document.createElement('button');r.textContent='Reset area';r.onclick=()=>resetQuad(t).then(()=>toast('Print area reset.'));row.append(r);}b.append(inp,badge,ksel,ssel,dsel,row);d.append(im,b);box.append(d);
   }
 }
 async function removeTpl(t){const ok=t.builtin?await confirmDlg('Hide “'+t.name+'”?','It won\'t show in the studio. You can bring it back from the Hidden filter on the Model photos tab.','Hide'):await confirmDlg('Delete “'+t.name+'”?',(CS.uid?'This removes the photo, its shirt colors and its print area from your account on every computer.':'This removes the photo, its shirt colors and its print area from this browser.')+' It can\'t be undone.');if(!ok)return false;try{await deleteTemplate(t);toast(t.builtin?'Hidden.':'Deleted.');return true;}catch(err){toast('Couldn\'t remove it.');return false;}}
@@ -3201,12 +3213,12 @@ $('#mp-up-file').onchange=e=>{const n=e.target.files.length;$('#mp-up-label').te
 $('#mp-up-go').onclick=async()=>{const fs=[...$('#mp-up-file').files];if(!fs.length)return;const b=$('#mp-up-go');b.disabled=true;
   const sex=$('#mp-up-sex').value,fv=$('#mp-up-facing').value||null,facing=fv==='behind'?null:fv,upView=fv==='behind'?'back':'front';let last=null,bad=0;
   for(let i=0;i<fs.length;i++){b.textContent=`Adding ${i+1} of ${fs.length}…`;
-    try{last=await addTemplate(fs[i],fs[i].name.replace(/\.[^.]+$/,'').slice(0,60),'tee',upView,{sex,facing,quiet:true});}catch(e){bad++;}}
+    try{last=await addTemplate(fs[i],fs[i].name.replace(/\.[^.]+$/,'').slice(0,60),$('#mp-up-kind').value||'tee',upView,{sex,facing,quiet:true});}catch(e){bad++;}}
   b.textContent='Upload';$('#mp-up-file').value='';$('#mp-up-label').textContent='Choose photos';$('#mp-up').style.display='none';
   if(last){curId=last;renderThumbs();scheduleRender();}
   toast((fs.length-bad)+' photo'+(fs.length-bad===1?'':'s')+' added'+(bad?`, ${bad} couldn't be read`:'')+'. Check the print area on each one.',4500);};
 $('#btn-restore').onclick=()=>restoreHidden();
-$('#mf-gender').onchange=e=>{mpFilter=e.target.value;renderList();};$('#mf-angle').onchange=e=>{mpDir=e.target.value;renderList();};$('#mf-hidden').onclick=()=>{mpHid=!mpHid;renderList();};
+$('#mf-type').onchange=e=>{mpType=e.target.value;renderList();};$('#mf-gender').onchange=e=>{mpFilter=e.target.value;renderList();};$('#mf-angle').onchange=e=>{mpDir=e.target.value;renderList();};$('#mf-hidden').onclick=()=>{mpHid=!mpHid;renderList();};
 $('#vw-close').onclick=viewClose;
 $('#vw-del').onclick=async()=>{const i=templates.findIndex(x=>x.id===VW);if(i<0)return;const t=templates[i],nx=templates[i+1]||templates[i-1];
   if(await removeTpl(t)){if(nx&&templates.some(x=>x.id===nx.id)){VW=nx.id;viewShow();}else viewClose();}};$('#vw-prev').onclick=()=>viewStep(-1);$('#vw-next').onclick=()=>viewStep(1);
@@ -3420,6 +3432,7 @@ $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 function studioFilterChanged(){const s=shown();if(s.length&&!s.some(t=>t.id===curId)){if(editMode)cancelEdit();curId=s[0].id;scheduleRender();}renderThumbs();if(gridOn)renderGrid();try{updateDlCount();}catch(e){}}
 $('#f-gender').onchange=e=>{kindFilter=e.target.value;studioFilterChanged();};
 $('#f-angle').onchange=e=>{dirFilter=e.target.value;studioFilterChanged();};
+$('#f-type').onchange=e=>{typeFilter=e.target.value;studioFilterChanged();};
 $('#f-view').onchange=e=>setGrid(e.target.value==='grid');
 window.addEventListener('resize',()=>{if(editMode)scheduleRender();});
 
