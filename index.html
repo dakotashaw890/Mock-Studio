@@ -439,7 +439,8 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
 <section class="tab" id="tab-templates">
   <div class="card">
     <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">Your model photos</h2><button class="primary" id="tl-upload">+ Upload model photos</button></div>
-    <div class="row fsel-row" id="mp-filter" style="margin-bottom:10px"><label class="fsel">Type<select id="mf-type"><option value="all">All</option><option value="tee">T-shirt</option><option value="hoodie">Hoodie</option><option value="longsleeve">Long sleeve</option><option value="headwear">Headwear</option><option value="tank">Tank top</option></select></label><label class="fsel">Gender<select id="mf-gender"><option value="all">All</option><option value="men">Men</option><option value="women">Women</option></select></label><label class="fsel" title="Which way the model faces. Left / Right = turned toward that edge of the photo.">Angle<select id="mf-angle"><option value="all">Any</option><option value="straight">Straight</option><option value="left">Angle left</option><option value="right">Angle right</option><option value="behind">Behind</option></select></label><button class="pill" id="mf-hidden" style="align-self:flex-end">Hidden<span id="mp-hid-n" class="muted"></span></button></div>
+    <div class="row fsel-row" id="mp-filter" style="margin-bottom:10px"><label class="fsel">Type<select id="mf-type"><option value="all">All</option><option value="tee">T-shirt</option><option value="hoodie">Hoodie</option><option value="longsleeve">Long sleeve</option><option value="headwear">Headwear</option><option value="tank">Tank top</option></select></label><label class="fsel">Gender<select id="mf-gender"><option value="all">All</option><option value="men">Men</option><option value="women">Women</option></select></label><label class="fsel" title="Which way the model faces. Left / Right = turned toward that edge of the photo.">Angle<select id="mf-angle"><option value="all">Any</option><option value="straight">Straight</option><option value="left">Angle left</option><option value="right">Angle right</option><option value="behind">Behind</option></select></label><button class="pill" id="mf-hidden" style="align-self:flex-end">Hidden<span id="mp-hid-n" class="muted"></span></button><button class="pill" id="mf-trash" style="align-self:flex-end" title="Deleted photos are kept here for 30 days">Recently deleted<span id="mp-trash-n" class="muted"></span></button></div>
+    <div class="row small" id="mp-trash-note" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px"><span class="muted">Deleted photos stay here for 30 days with their AI colors and print areas, then they're removed for good.</span><button class="small" id="trash-all">Restore all</button><button class="small danger" id="trash-empty">Delete all forever</button></div>
     <p class="small muted" id="mp-hid-note" style="display:none;margin:0 0 10px">Hidden photos stay out of the studio and exports. Nothing here is deleted. Restore any you want back.</p>
     <div id="mp-up" style="display:none;margin:0 0 10px;padding:10px;border:1px solid var(--line,#333);border-radius:10px">
       <div class="small" style="margin-bottom:8px">Upload model photos <span class="muted">(plain blank shirt, chest visible, JPG/PNG/WebP; you can pick several)</span></div>
@@ -1496,10 +1497,31 @@ let builtins=[];
 async function initStore(){
   Object.assign(TS,LS.get('ts',{}));tsUI();
   try{const r=await fetch('models/models.json');builtins=await r.json();}catch(e){builtins=[];toast('Couldn\'t load the built-in models.');}
-  [idb,cdb]=await Promise.all([openIDB(),openIDB('mockup-studio-colors','colors','k')]);if(cdb)await colLoad();
+  [idb,cdb]=await Promise.all([openIDB(),openIDB('mockup-studio-colors','colors','k')]);if(idb)try{for(const m of (await idbTx('readonly',st=>st.getAll()))||[])if(m.trashed&&trashOld(m.trashed)){await idbTx('readwrite',st=>st.delete(m.id));await colDropModel(m.id);}}catch(e){}
+  if(cdb)await colLoad();
   if(!idb){memoryMode=true;setStoreStatus(IDB_LOCKED?'Your saved photos are locked by another Fit & Print tab or window. Close the others, then refresh this page.':'This browser won\'t save photos you add. They\'ll disappear when you close the page.');}
   await reload();
 }
+/* Recently deleted: a deleted photo keeps its record (trashed = when), image and AI colors for 30 days, here and in the account */
+const TRASH_MS=30*864e5;let trashLocal=[],trashCloud=[],mpTrash=false;const trashUrls=new Map();
+const trashOld=ts=>Date.now()-ts>TRASH_MS;
+function trashList(){const ids=new Set([...trashLocal.map(x=>x.id),...templates.map(x=>x.id),...hiddenTpls.map(x=>x.id)]);return [...trashLocal,...trashCloud.filter(x=>!ids.has(x.id))].filter(x=>!trashOld(x.trashed)).sort((a,b)=>b.trashed-a.trashed);}
+async function trashRestore(x){const now=Date.now(),l=memoryMode?null:await idbTx('readonly',st=>st.get(x.id));
+  if(l){const n={...l,restoredAt:now,updatedAt:now};delete n.trashed;await idbTx('readwrite',st=>st.put(n));mdlQueue(x.id);}
+  else{const {data,error}=await sb.from('model_photos').select('id,meta,path,deleted').eq('id',x.id).maybeSingle();if(error)throw error;if(!data||(data.deleted&&!(data.meta||{}).trashed))throw new Error('gone');
+    const meta={...data.meta,restoredAt:now,updatedAt:now};delete meta.trashed;
+    const u=await sb.from('model_photos').upsert({user_id:CS.uid,id:x.id,meta,path:data.path,deleted:false,updated_at:new Date(now).toISOString()});if(u.error)throw u.error;mdlSync();}
+  trashCloud=trashCloud.filter(y=>y.id!==x.id);}
+async function trashErase(x){if(idb){await idbTx('readwrite',st=>st.delete(x.id));await colDropModel(x.id);}localImgs.delete(x.id);trashCloud=trashCloud.filter(y=>y.id!==x.id);mdlTomb(x.id);}
+async function trashDo(list,fn,msg){let bad=0;for(const x of list)try{await fn(x);}catch(e){console.warn('trash',e);bad++;}await reload();toast(bad?'Couldn\'t finish '+bad+' photo'+(bad===1?'':'s')+'. Check your connection and try again.':msg);}
+function trashImg(im,x){if(localImgs.has(x.id)){im.src=localImgs.get(x.id);return;}if(trashUrls.has(x.id)){im.src=trashUrls.get(x.id);return;}
+  if(sb&&CS.uid&&x.path)sb.storage.from('models').createSignedUrl(x.path,86400).then(({data})=>{if(data&&data.signedUrl){trashUrls.set(x.id,data.signedUrl);im.src=data.signedUrl;}}).catch(()=>{});}
+function renderTrash(box){for(const x of trashList()){const d=document.createElement('div');d.className='titem';const im=document.createElement('img');im.alt='';im.style.opacity='.6';trashImg(im,x);
+    const b=document.createElement('div');b.className='b';const nm=document.createElement('div');nm.className='small';nm.style.fontWeight='600';nm.textContent=x.name||'Photo';
+    const left=Math.max(1,Math.ceil((x.trashed+TRASH_MS-Date.now())/864e5)),dl=document.createElement('div');dl.className='small muted';dl.textContent=left+' day'+(left===1?'':'s')+' left';
+    const row=document.createElement('div');row.className='row';const rb=document.createElement('button');rb.textContent='Restore';rb.onclick=()=>{rb.disabled=true;trashDo([x],trashRestore,'Restored “'+(x.name||'Photo')+'”.');};
+    const xb=document.createElement('button');xb.textContent='Delete forever';xb.className='danger';xb.onclick=async()=>{if(await confirmDlg('Delete “'+(x.name||'Photo')+'” forever?','This removes the photo and its AI colors for good. It can\'t be undone.','Delete forever'))trashDo([x],trashErase,'Deleted for good.');};
+    row.append(rb,xb);b.append(nm,dl,row);d.append(im,b);box.append(d);}}
 let memMine=[],hiddenTpls=[],mpFilter='all',mpDir='all',mpHid=false,mpType='all';
 async function reload(){
   const quads=LS.get('quads',{}), names=LS.get('names',{}), hidden=LS.get('hidden',[]);
@@ -1508,6 +1530,7 @@ async function reload(){
   let mine=[];
   if(idb){try{mine=(await idbTx('readonly',st=>st.getAll()))||[];}catch(e){mine=[];}}
   for(const m of mine){if(!localImgs.has(m.id))localImgs.set(m.id,URL.createObjectURL(m.blob));}
+  trashLocal=mine.filter(m=>m.trashed).map(m=>({id:m.id,name:m.name,trashed:m.trashed}));mine=mine.filter(m=>!m.trashed);
   const own=memoryMode?memMine:mine.map(m=>({arc:m.view==='left'||m.view==='right'?.2:0,id:m.id,name:m.name,kind:m.kind,view:m.view||'front',scene:m.scene||null,sex:m.sex||null,setId:m.setId||null,seedSleeves:m.seedSleeves||null,pose:m.pose||null,facing:m.facing||null,dirOv:m.dirOv||null,exports:+m.exports||0,areaIn:m.areaIn||undefined,chestTurn:typeof m.chestTurn==='number'?m.chestTurn:undefined,farHide:m.farHide||null,group:'mine',quad:m.quad,sleeves:m.sleeves||{},manual:m.manual||{},body:m.body||null,createdAt:m.createdAt}));
   // hidden built-ins leave the studio but stay available as poses for generating new models
   // the old built-in side views (left/right sleeve shots) start hidden; restoring one adds it to 'unhid'
@@ -1602,9 +1625,9 @@ function dirChanged(t){const d=faceDir(t);toast(viewOf(t)==='back'?'Set to Behin
   renderList();const ds=$('#t-dir'),c=curT();if(ds&&c)fillDirSel(ds,c);try{updateDlCount();}catch(e){}}
 async function deleteTemplate(t){
   if(t.builtin){const h=LS.get('hidden',[]);h.push(t.id);LS.set('hidden',h);LS.set('unhid',LS.get('unhid',[]).filter(x=>x!==t.id));}
-  else if(!memoryMode){await idbTx('readwrite',st=>st.delete(t.id));await colDropModel(t.id);mdlTomb(t.id);}
+  else if(!memoryMode){const r=await idbTx('readonly',st=>st.get(t.id)),now=Date.now();if(r){await idbTx('readwrite',st=>st.put({...r,trashed:now,updatedAt:now}));mdlQueue(t.id);}}
   else memMine=memMine.filter(x=>x.id!==t.id);
-  localImgs.delete(t.id); if(curId===t.id)curId=null; await reload();
+  if(memoryMode)localImgs.delete(t.id); if(curId===t.id)curId=null; await reload();
 }
 async function hideTemplate(t){const h=LS.get('hidden',[]);if(!h.includes(t.id))h.push(t.id);LS.set('hidden',h);LS.set('unhid',LS.get('unhid',[]).filter(x=>x!==t.id));if(curId===t.id)curId=null;await reload();}
 async function restoreHidden(){LS.set('unhid',[...new Set([...LS.get('unhid',[]),...hiddenTpls.map(t=>t.id)])]);LS.set('hidden',[]);await reload();toast('All hidden photos restored.');}
@@ -1735,7 +1758,10 @@ function renderThumbs(){setTimeout(approveUI,0);setTimeout(()=>{try{shirtUI();}c
 }
 function mpMatch(t){return dirMatch(t,mpDir)&&(mpType==='all'||kindOf(t)===mpType)&&(mpFilter==='all'||sexOf(t)===mpFilter);}
 function renderList(){
-  const box=$('#tlist');box.textContent='';const hid=mpHid;
+  const box=$('#tlist');box.textContent='';const hid=mpHid,tl=trashList();
+  $('#mf-trash').classList.toggle('on',mpTrash);$('#mp-trash-n').textContent=tl.length?' '+tl.length:'';$('#mp-trash-note').style.display=mpTrash?'':'none';$('#trash-all').style.display=$('#trash-empty').style.display=tl.length?'':'none';
+  if(mpTrash){$('#mf-hidden').classList.remove('on');$('#mp-hid-n').textContent=hiddenTpls.length?' '+hiddenTpls.length:'';$('#btn-restore').style.display=$('#mp-hid-note').style.display='none';
+    $('#tlist-empty').style.display=tl.length?'none':'block';$('#tlist-empty').textContent='Nothing deleted in the last 30 days.';renderTrash(box);return;}
   $('#mf-hidden').classList.toggle('on',hid);$('#mp-hid-n').textContent=hiddenTpls.length?' '+hiddenTpls.length:'';
   const list=(hid?hiddenTpls:templates).filter(mpMatch);
   $('#tlist-empty').style.display=list.length?'none':'block';$('#tlist-empty').textContent=hid?'Nothing hidden.':'None yet.';
@@ -1765,7 +1791,7 @@ function renderList(){
     if(t.builtin&&t.custom){const r=document.createElement('button');r.textContent='Reset area';r.onclick=()=>resetQuad(t).then(()=>toast('Print area reset.'));row.append(r);}b.append(inp,badge,ksel,ssel,dsel,row);d.append(im,b);box.append(d);
   }
 }
-async function removeTpl(t){const ok=t.builtin?await confirmDlg('Hide “'+t.name+'”?','It won\'t show in the studio. You can bring it back from the Hidden filter on the Model photos tab.','Hide'):await confirmDlg('Delete “'+t.name+'”?',(CS.uid?'This removes the photo, its shirt colors and its print area from your account on every computer.':'This removes the photo, its shirt colors and its print area from this browser.')+' It can\'t be undone.');if(!ok)return false;try{await deleteTemplate(t);toast(t.builtin?'Hidden.':'Deleted.');return true;}catch(err){toast('Couldn\'t remove it.');return false;}}
+async function removeTpl(t){const ok=t.builtin?await confirmDlg('Hide “'+t.name+'”?','It won\'t show in the studio. You can bring it back from the Hidden filter on the Model photos tab.','Hide'):await confirmDlg('Delete “'+t.name+'”?',memoryMode?'This browser isn\'t saving photos, so it can\'t be undone.':'It moves to Recently deleted on the Model photos tab. You can restore it for 30 days, AI colors included.');if(!ok)return false;try{await deleteTemplate(t);toast(t.builtin?'Hidden.':memoryMode?'Deleted.':'Moved to Recently deleted.');return true;}catch(err){toast('Couldn\'t remove it.');return false;}}
 /* larger view of a model photo, with arrows to step through the list */
 let VW=null;
 function viewShow(){const t=templates.find(x=>x.id===VW);if(!t)return viewClose();const i=templates.indexOf(t);
@@ -3245,28 +3271,35 @@ function mdlQueue(id,isNew){if(!CS.uid||!sb||memoryMode)return;clearTimeout(MS.t
 // image files in the account's folder (names only)
 async function mdlFiles(){const out=new Set();for(let off=0;;off+=1000){const {data,error}=await sb.storage.from('models').list(CS.uid,{limit:1000,offset:off,sortBy:{column:'name',order:'asc'}});if(error)throw error;for(const f of data||[])out.add(f.name);if(!data||data.length<1000)return out;}}
 // photos listed in the account whose image never went up: send it from this computer if it's here
-async function mdlHeal(rows){const have=await mdlFiles(),miss=rows.filter(r=>!r.deleted&&!have.has(r.id+'.jpg'));SY.nofile=miss.length;upUI();
+async function mdlHeal(rows){const have=await mdlFiles(),miss=rows.filter(r=>(!r.deleted||(r.meta||{}).trashed)&&!have.has(r.id+'.jpg'));SY.nofile=miss.filter(r=>!r.deleted).length;upUI();
   for(const r of miss){const l=await idbTx('readonly',st=>st.get(r.id));if(!l||!l.blob)continue;SY.busy++;upUI();
-    try{const up=await sb.storage.from('models').upload(CS.uid+'/'+r.id+'.jpg',l.blob,{upsert:true,contentType:l.blob.type||'image/jpeg'});if(up.error)throw up.error;SY.nofile--;syncNote(true);}catch(e){syncNote(false,e);}finally{SY.busy--;upUI();}}}
+    try{const up=await sb.storage.from('models').upload(CS.uid+'/'+r.id+'.jpg',l.blob,{upsert:true,contentType:l.blob.type||'image/jpeg'});if(up.error)throw up.error;if(!r.deleted)SY.nofile--;syncNote(true);}catch(e){syncNote(false,e);}finally{SY.busy--;upUI();}}}
 async function mdlPush(r,upload){SY.busy++;upUI();try{await mdlPush0(r,upload);syncNote(true);}catch(e){syncNote(false,e);throw e;}finally{SY.busy--;upUI();}}
 async function mdlPush0(r,upload){const path=CS.uid+'/'+r.id+'.jpg';
   if(upload){const up=await sb.storage.from('models').upload(path,r.blob,{upsert:true,contentType:r.blob.type||'image/jpeg'});if(up.error)throw up.error;}
-  const {error}=await sb.from('model_photos').upsert({user_id:CS.uid,id:r.id,meta:mdlMeta(r),path,deleted:false,updated_at:new Date(r.updatedAt||r.createdAt||Date.now()).toISOString()});if(error)throw error;}
+  const {error}=await sb.from('model_photos').upsert({user_id:CS.uid,id:r.id,meta:mdlMeta(r),path,deleted:!!r.trashed,updated_at:new Date(r.updatedAt||r.createdAt||Date.now()).toISOString()});if(error)throw error;}
 async function colPush(c){if(!CS.uid||!sb)return;SY.busy++;upUI();try{const path=CS.uid+'/c/'+String(c.model_id).replace(/[^\w.-]/g,'_')+'_'+c.hex.slice(1)+'.jpg'; // Supabase file names can't hold '~'
   const up=await sb.storage.from('models').upload(path,c.blob,{upsert:true,contentType:'image/jpeg'});if(up.error)throw up.error;
   const {error}=await sb.from('model_colors').upsert({user_id:CS.uid,model_id:c.model_id,hex:c.hex,path});if(error)throw error;
   if(SY.colors!=null)SY.colors++;syncNote(true);}catch(e){syncNote(false,e);}finally{SY.busy--;upUI();}}
 // Supabase returns at most 1000 rows per request: read a whole table page by page
 async function sbAll(mk){const out=[];for(let from=0;;from+=1000){const {data,error}=await mk().range(from,from+999);if(error)return {data:null,error};out.push(...(data||[]));if(!data||data.length<1000)return {data:out,error:null};}}
+// remove a photo, its AI colors and their files from the account for good
+async function mdlErase(id){const {data:cs,error:e1}=await sb.from('model_colors').select('path').eq('model_id',id);if(e1)throw e1;const paths=[CS.uid+'/'+id+'.jpg',...(cs||[]).map(c=>c.path)];
+  const {error:e2}=await sb.storage.from('models').remove(paths);if(e2)throw e2;const {error:e3}=await sb.from('model_colors').delete().eq('model_id',id);if(e3)throw e3;
+  const {error}=await sb.from('model_photos').upsert({user_id:CS.uid,id,meta:{},path:paths[0],deleted:true,updated_at:new Date().toISOString()});if(error)throw error;}
 async function mdlSync(){if(!CS.uid||!sb||memoryMode||!idb)return;if(MS.busy){MS.again=true;return;}MS.busy=true;let changed=false;
-  try{for(const id of LS.get('mdldel',[])){ // deletions made here
-      const {data:cs}=await sb.from('model_colors').select('path').eq('model_id',id);const paths=[CS.uid+'/'+id+'.jpg',...(cs||[]).map(c=>c.path)];
-      await sb.storage.from('models').remove(paths);await sb.from('model_colors').delete().eq('model_id',id);
-      const {error}=await sb.from('model_photos').upsert({user_id:CS.uid,id,meta:{},path:paths[0],deleted:true,updated_at:new Date().toISOString()});
-      if(!error)LS.set('mdldel',LS.get('mdldel',[]).filter(x=>x!==id));}
+  try{for(const id of LS.get('mdldel',[]))try{await mdlErase(id);LS.set('mdldel',LS.get('mdldel',[]).filter(x=>x!==id));}catch(e){syncNote(false,e);} // deleted for good here
     const {data:rows,error}=await sbAll(()=>sb.from('model_photos').select('id,meta,path,deleted,updated_at').order('id'));if(error)throw error;SY.photos=rows.filter(r=>!r.deleted).length;upUI();
     const local=(await idbTx('readonly',st=>st.getAll()))||[];const lm=new Map(local.map(r=>[r.id,r])),rm=new Map(rows.map(r=>[r.id,r]));
-    for(const r of rows){const l=lm.get(r.id),rt=Date.parse(r.updated_at);
+    const gone=LS.get('mdldel',[]);trashCloud=rows.filter(r=>r.deleted&&(r.meta||{}).trashed&&!gone.includes(r.id)).map(r=>({id:r.id,name:r.meta.name,trashed:r.meta.trashed,path:r.path}));
+    for(const r of rows){if(gone.includes(r.id))continue;const l=lm.has(r.id)?await idbTx('readonly',st=>st.get(r.id)):undefined;if(lm.has(r.id)&&!l)continue; // read it fresh: you may delete or restore while this runs
+      const rt=Date.parse(r.updated_at),tr=(r.meta||{}).trashed||0;
+      if(r.deleted&&l&&!l.trashed&&l.restoredAt>(tr||rt)){await mdlPush(l,true);r.deleted=false;r.meta=mdlMeta(l);trashCloud=trashCloud.filter(x=>x.id!==r.id);continue;} // restored here after that delete
+      if(r.deleted&&tr&&trashOld(tr)){try{await mdlErase(r.id);r.meta={};}catch(e){syncNote(false,e);continue;}} // 30 days are up
+      else if(r.deleted&&tr){if(l&&!l.trashed){await idbTx('readwrite',st=>st.put({...l,trashed:tr,updatedAt:rt}));changed=true;}continue;} // deleted on another computer: goes to Recently deleted here too
+      if(!r.deleted&&l&&l.trashed){if(((r.meta||{}).restoredAt||0)>l.trashed){const n={...l,...r.meta,id:r.id,blob:l.blob,updatedAt:rt};delete n.trashed;await idbTx('readwrite',st=>st.put(n));changed=true;}
+        else{await mdlPush(l,false);r.deleted=true;r.meta=mdlMeta(l);}continue;} // restored elsewhere, or deleted here and not sent yet
       if(r.deleted){if(l){await idbTx('readwrite',st=>st.delete(r.id));await colDropModel(r.id);localImgs.delete(r.id);changed=true;}continue;}
       if(!l){const {data:b,error:e}=await sb.storage.from('models').download(r.path);if(e||!b)continue;await idbTx('readwrite',st=>st.put({...r.meta,id:r.id,blob:b,updatedAt:rt}));changed=true;}
       else{const lt=l.updatedAt||l.createdAt||0;if(rt>lt+1000){await idbTx('readwrite',st=>st.put({...l,...r.meta,id:r.id,blob:l.blob,updatedAt:rt}));changed=true;}else if(lt>rt+1000)await mdlPush(l,false);}}
@@ -3274,19 +3307,19 @@ async function mdlSync(){if(!CS.uid||!sb||memoryMode||!idb)return;if(MS.busy){MS
     // photos only on this computer: new ones go up to your account. Old ones (made before your account had any photos) were most likely
     // deleted on another computer before syncing existed, so they are not uploaded automatically: you choose once.
     const first=rows.length?Math.min(...rows.map(r=>Date.parse(r.updated_at))):Infinity,born=l=>l.createdAt||(+String(l.id).replace(/^u/,''))||0;
-    const only=local.filter(l=>!rm.has(l.id)&&!LS.get('mdldel',[]).includes(l.id)),old=only.filter(l=>born(l)<first),keep=LS.get('mdlkeep',[]);
+    const only=local.filter(l=>!rm.has(l.id)&&!LS.get('mdldel',[]).includes(l.id)),old=only.filter(l=>!l.trashed&&born(l)<first),keep=LS.get('mdlkeep',[]);
     for(const l of only)if(!old.includes(l)||keep.includes(l.id))await mdlPush(l,true);
     const ask=old.filter(l=>!keep.includes(l.id));
     if(ask.length&&!MS.asked){MS.asked=true;
       if(confirm(ask.length+' model photo'+(ask.length>1?'s are':' is')+' saved only on this computer and not in your account. They were probably deleted on your other computer.\n\nOK = remove them from this computer\nCancel = keep them and add them to your account')){
         for(const l of ask){await idbTx('readwrite',st=>st.delete(l.id));await colDropModel(l.id);localImgs.delete(l.id);}changed=true;toast('Removed '+ask.length+' old photo'+(ask.length>1?'s':'')+' from this computer.');}
       else{LS.set('mdlkeep',[...keep,...ask.map(l=>l.id)]);for(const l of ask)await mdlPush(l,true);}}
-    const {data:crows,error:cerr}=await sbAll(()=>sb.from('model_colors').select('model_id,hex,path').order('model_id').order('hex'));if(cerr)throw cerr;SY.colors=crows.length;upUI();const lc=(await colTx('readonly',st=>st.getAll()).catch(()=>[]))||[];
+    const {data:crows,error:cerr}=await sbAll(()=>sb.from('model_colors').select('model_id,hex,path').order('model_id').order('hex'));if(cerr)throw cerr;const del=new Set(rows.filter(r=>r.deleted).map(r=>r.id));SY.colors=crows.filter(c=>!del.has(c.model_id)).length;upUI();const lc=(await colTx('readonly',st=>st.getAll()).catch(()=>[]))||[];
     const lk=new Set(lc.map(c=>c.k)),rk=new Set((crows||[]).map(c=>colKey(c.model_id,c.hex)));
-    for(const c of crows||[]){if(lk.has(colKey(c.model_id,c.hex)))continue;const {data:b,error:e}=await sb.storage.from('models').download(c.path);if(e||!b)continue;await colPut(c.model_id,c.hex,b,false);changed=true;}
+    for(const c of crows||[]){if(lk.has(colKey(c.model_id,c.hex))||del.has(c.model_id))continue;const {data:b,error:e}=await sb.storage.from('models').download(c.path);if(e||!b)continue;await colPut(c.model_id,c.hex,b,false);changed=true;}
     for(const c of lc)if(!rk.has(c.k))await colPush(c);
   }catch(e){syncNote(false,e);}
-  finally{MS.busy=false;if(changed){await reload();colorPacks.clear();smallPacks.clear();shirtUI();scheduleRender();scheduleGrid();}if(MS.again){MS.again=false;mdlSync();}}}
+  finally{MS.busy=false;if(changed){await reload();colorPacks.clear();smallPacks.clear();shirtUI();scheduleRender();scheduleGrid();}else{const n=$('#mp-trash-n'),c=trashList().length;if(n&&n.textContent!==(c?' '+c:''))renderList();}if(MS.again){MS.again=false;mdlSync();}}}
 addEventListener('focus',()=>{if(CS.uid&&Date.now()-CS.lastPull>20000){cloudPull().catch(()=>{});mdlSync();gpSync();}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&CS.uid&&CS.timer&&CS.state==='saving'){clearTimeout(CS.timer);cloudPush();}});
 pfRefreshAuth();
@@ -3304,7 +3337,10 @@ $('#mp-up-go').onclick=async()=>{const fs=[...$('#mp-up-file').files];if(!fs.len
   if(last){curId=last;renderThumbs();scheduleRender();}
   toast((fs.length-bad)+' photo'+(fs.length-bad===1?'':'s')+' added'+(bad?`, ${bad} couldn't be read`:'')+'. Check the print area on each one.',4500);};
 $('#btn-restore').onclick=()=>restoreHidden();
-$('#mf-type').onchange=e=>{mpType=e.target.value;renderList();};$('#mf-gender').onchange=e=>{mpFilter=e.target.value;renderList();};$('#mf-angle').onchange=e=>{mpDir=e.target.value;renderList();};$('#mf-hidden').onclick=()=>{mpHid=!mpHid;renderList();};
+$('#mf-type').onchange=e=>{mpType=e.target.value;renderList();};$('#mf-gender').onchange=e=>{mpFilter=e.target.value;renderList();};$('#mf-angle').onchange=e=>{mpDir=e.target.value;renderList();};$('#mf-hidden').onclick=()=>{mpHid=mpTrash||!mpHid;mpTrash=false;renderList();};
+$('#mf-trash').onclick=()=>{mpTrash=!mpTrash;mpHid=false;renderList();};
+$('#trash-all').onclick=()=>{const l=trashList();trashDo(l,trashRestore,'Restored '+l.length+' photo'+(l.length===1?'':'s')+'.');};
+$('#trash-empty').onclick=async()=>{const l=trashList();if(l.length&&await confirmDlg('Delete '+l.length+' photo'+(l.length===1?'':'s')+' forever?','This removes them and their AI colors for good. It can\'t be undone.','Delete forever'))trashDo(l,trashErase,'Deleted for good.');};
 $('#vw-close').onclick=viewClose;
 $('#vw-del').onclick=async()=>{const i=templates.findIndex(x=>x.id===VW);if(i<0)return;const t=templates[i],nx=templates[i+1]||templates[i-1];
   if(await removeTpl(t)){if(nx&&templates.some(x=>x.id===nx.id)){VW=nx.id;viewShow();}else viewClose();}};$('#vw-prev').onclick=()=>viewStep(-1);$('#vw-next').onclick=()=>viewStep(1);
