@@ -1719,7 +1719,7 @@ function renderList(){
       im.style.opacity='.6';b.append(nm,row);d.append(im,b);box.append(d);continue;}
     const inp=document.createElement('input');inp.type='text';inp.value=t.name;inp.maxLength=60;
     inp.onchange=()=>{const v=inp.value.trim();if(v&&v!==t.name)renameTemplate(t,v).catch(()=>toast('Couldn\'t rename.'));};
-    const badge=document.createElement('span');badge.className='badge';badge.textContent=(kindOf(t)!=='tee'?kindName(t)+' · ':'')+(t.builtin?'Built-in':'Yours')+(t.exports>0?' · exported '+t.exports+'×':'');
+    const badge=document.createElement('span');badge.className='badge';badge.textContent=t.exports>0?'Exported '+t.exports+'×':'';if(!badge.textContent)badge.style.display='none';
     const row=document.createElement('div');row.className='row';
     const dsel=document.createElement('select');dsel.className='dir-sel';dsel.title='Which way this model faces. Behind makes it a back photo that takes the Back design.';fillDirSel(dsel,t);
     dsel.onchange=()=>setDirOv(t,dsel.value).then(()=>dirChanged(t)).catch(()=>toast('Couldn\'t save that.'));
