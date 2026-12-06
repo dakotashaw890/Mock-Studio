@@ -2699,8 +2699,13 @@ function baseName(){const d=designs.front||designs.back||designs.left||designs.r
 let CUR_TITLE='';
 function looksRandom(n){return !n||/^[0-9a-f-]{12,}$/i.test(n)||/^[a-z0-9]{20,}$/i.test(n)||!/[aeiou]{1}[a-z]*[aeiou]/i.test(n.replace(/[^a-z]/gi,''))&&n.length>10;}
 function modelLabel(t){let n=String(t.name||'model').replace(/\s*·\s*/g,' ');if(!/front|left|right|side|behind|back/i.test(n))n+=' '+(viewOf(t)==='back'?'behind':viewOf(t));return n;}
+// long names shorten the title, never the photo name or color, which tell the files apart
+function fitName(title,rest){const c=x=>safeName(x).replace(/-+/g,'-'),tail=rest.filter(Boolean).map(c).join('-'),room=Math.max(12,110-tail.length-1);let h=c(title);
+  if(h.length>room){const cut=h.slice(0,room+1),k=cut.lastIndexOf('-');h=(k>room/2?cut.slice(0,k):h.slice(0,room)).replace(/-+$/,'');}return h+'-'+tail;}
+// a zip silently replaces a file with the same name: number repeats instead (Windows ignores upper/lower case)
+function zipName(zip,path){const used=zip._used=zip._used||new Set(),m=/^(.*?)(\.[a-z0-9]+|\/)?$/i.exec(path);let p=path;for(let n=2;used.has(p.toLowerCase());n++)p=m[1]+'-'+n+(m[2]||'');used.add(p.toLowerCase());return p;}
 function outName(t){const b=baseName();const title=CUR_TITLE||(looksRandom(b)?'Mockup':b);const col=shirtHex()?(allColors().find(c=>c[1]===shirtHex())||['Custom'])[0]:(typeof XC!=='undefined'&&XC&&XC.length>1?'Black':'');
-  return safeName([title,modelLabel(t),col].filter(Boolean).join(' - ')).replace(/-+/g,'-');}
+  return fitName(title,[modelLabel(t),col]);}
 async function saveFile(filename,data){
   try{const u=URL.createObjectURL(data);const l=document.createElement('a');l.href=u;l.download=filename;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);}
   catch(e){toast('Couldn\'t save the file.');}
@@ -2729,7 +2734,7 @@ $('#btn-dl').onclick=async()=>{
   const cols=xcList().filter(h=>aiIn(t,h));if(!cols.length){toast('This photo has no AI photo in that color.');return;}
   busy(true);expBegin();try{if(cols.length<2){const b=await renderFull(t);await saveFile(outName(t)+sizeTag()+'.jpg',b);}
     else{if(!window.JSZip){toast('Zip tool didn\'t load.');return;}const zip=new JSZip();let n=0;
-      for(const hex of cols){$('#busy').textContent='Color '+(++n)+' of '+cols.length+'…';await withColor(hex,async()=>{const b=await renderFull(t);zip.file('mockups/'+outName(t)+sizeTag()+'.jpg',b);});}
+      for(const hex of cols){$('#busy').textContent='Color '+(++n)+' of '+cols.length+'…';await withColor(hex,async()=>{const b=await renderFull(t);zip.file(zipName(zip,'mockups/'+outName(t)+sizeTag()+'.jpg'),b);});}
       $('#busy').textContent='Zipping…';await saveFile(outName(t).replace(/ - [^-]*$/,'')+'-colors.zip',await zip.generateAsync({type:'blob'}));}
     await expBump(expTake());}
   catch(e){toast('Export failed.');}finally{EXPC=null;$('#busy').textContent='Rendering…';busy(false);}
@@ -2742,7 +2747,7 @@ $('#btn-dl-all').onclick=async()=>{
   busy(true);expBegin();
   try{const zip=new JSZip();let n=0;
     const cols=xcList(),tot=cols.reduce((a,h)=>a+list.filter(t=>aiIn(t,h)).length,0);
-    for(const hex of cols)await withColor(hex,async()=>{const dir='mockups/';for(const t of list.filter(t=>aiIn(t,hex))){$('#busy').textContent='Rendering '+(++n)+' of '+tot+'…';const b=await renderFull(t);zip.file(dir+outName(t)+sizeTag()+'.jpg',b);await new Promise(r=>setTimeout(r,0));}});
+    for(const hex of cols)await withColor(hex,async()=>{const dir='mockups/';for(const t of list.filter(t=>aiIn(t,hex))){$('#busy').textContent='Rendering '+(++n)+' of '+tot+'…';const b=await renderFull(t);zip.file(zipName(zip,dir+outName(t)+sizeTag()+'.jpg'),b);await new Promise(r=>setTimeout(r,0));}});
     $('#busy').textContent='Zipping…';const z=await zip.generateAsync({type:'blob'});
     await saveFile(safeName(baseName())+'-mockups.zip',z);await expBump(expTake());
   }catch(e){toast('Export failed.');}finally{EXPC=null;$('#busy').textContent='Rendering…';busy(false);}
@@ -2805,9 +2810,9 @@ $('#btn-batch').onclick=async()=>{
     for(const f of batchFiles){
       let d;try{d=await loadDesignFile(f);}catch(e){toast('Skipped '+f.name);continue;}
       designs.front=d;Object.assign(PL.front,keepPL);Object.assign(P,keepP);loadPlacement('front');
-      const folder=zip.folder(safeName(f.name.replace(/\.[^.]+$/,'')));
+      const folder=zipName(zip,safeName(f.name.replace(/\.[^.]+$/,''))+'/');
       for(const t of [...fronts,...sleeves]){$('#busy').textContent='Rendering '+(++n)+' of '+total+'…';
-        const b=await renderFull(t);folder.file(safeName(f.name.replace(/\.[^.]+$/,'')+'-'+t.name)+sizeTag()+'.jpg',b);await new Promise(r=>setTimeout(r,0));}
+        const b=await renderFull(t);zip.file(zipName(zip,folder+fitName(f.name.replace(/\.[^.]+$/,''),[t.name])+sizeTag()+'.jpg'),b);await new Promise(r=>setTimeout(r,0));}
       bumps.push(expTake());
     }
     $('#busy').textContent='Zipping…';const z=await zip.generateAsync({type:'blob'});await saveFile('mockups-batch.zip',z);EXPC=null;for(const ids of bumps)await expBump(ids);
@@ -2986,7 +2991,7 @@ $('#pf-kit').onclick=async()=>{
   try{for(const [id,title] of list){done++;const lab='Product '+done+' of '+list.length;
       try{$('#busy').textContent=lab+' · loading artwork…';const r=await pfFetchProduct(id,null,{noSave:true});
         if(!r.usable.length||!r.slots.front&&!r.slots.left&&!r.slots.right){fails.push(title+' (no usable artwork)');continue;}
-        pfApply(r);bindSlot('front');const folder=safeName(r.p.title)+'/';
+        pfApply(r);bindSlot('front');const folder=zipName(zip,safeName(r.p.title)+'/');
         imgs+=await renderListingColors(zip,folder,lab);
         bumps.push(expTake());zip.file(folder+'listing.txt','Product: '+r.p.title+'\nPrintify product ID: '+r.p.id+'\nImages are numbered in Etsy listing order. 01 is the main photo.\n');
       }catch(e){expTake();fails.push(title+' ('+(e.message||'failed')+')');}}
