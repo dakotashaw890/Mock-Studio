@@ -3149,8 +3149,10 @@ async function colCheck(a,b){ // the edit must keep everything but the shirt: sa
   if(Math.abs(a.naturalWidth/a.naturalHeight-b.naturalWidth/b.naturalHeight)>.02)return {ok:false,why:'framing changed'};
   const w=256,h=Math.round(256*a.naturalHeight/a.naturalWidth);const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});
   x.drawImage(a,0,0,w,h);const da=x.getImageData(0,0,w,h).data;x.drawImage(b,0,0,w,h);const db=x.getImageData(0,0,w,h).data;
-  let big=0,n=0,sum=0;for(let i=0;i<da.length;i+=4){const d=(Math.abs(da[i]-db[i])+Math.abs(da[i+1]-db[i+1])+Math.abs(da[i+2]-db[i+2]))/3;if(d>40)big++;else{n++;sum+=d;}}
-  const changed=big/(w*h),mean=n?sum/n:99;return {ok:mean<16&&changed<.5,changed,mean,why:mean>=16?'the photo shifted':changed>=.5?'too much of the photo changed':''};}
+  let big=0,n=0,sum=0,ln=0,ls=0;for(let i=0;i<da.length;i+=4){const d=(Math.abs(da[i]-db[i])+Math.abs(da[i+1]-db[i+1])+Math.abs(da[i+2]-db[i+2]))/3;if(d>40)big++;else{n++;sum+=d;}
+    if(Math.max(da[i],da[i+1],da[i+2])>=80){ln++;ls+=d;}}
+  // black to maroon is a small step per pixel, so a big hoodie used to count as "the photo shifted": the lighter parts (never the black shirt) settle it
+  const changed=big/(w*h),all=n?sum/n:99,mean=all>=16&&ln>w*h*.15?Math.min(all,ls/ln):all;return {ok:mean<16&&changed<.5,changed,mean,why:mean>=16?'the photo shifted':changed>=.5?'too much of the photo changed':''};}
 async function cfColorOne(t,hex,name){const base=cfBase();const src=await tplBlob(t);
   // edit a copy at most 1280px tall/wide (about 30 s); the new color is blended back onto the full-size photo
   const a=await loadImage(URL.createObjectURL(src));const [lw,lh]=fitSize(a.naturalWidth,a.naturalHeight,1280);const lowC=drawScaled(a,lw,lh);
@@ -3159,7 +3161,8 @@ async function cfColorOne(t,hex,name){const base=cfBase();const src=await tplBlo
   const up=await fetch(base+'/upload/image',{method:'POST',body:fd});if(!up.ok)throw new Error('ComfyUI refused the photo.');const u=await up.json();
   const words=COLOR_WORDS[hex]||('solid '+String(name||'').toLowerCase()+' (color '+hex+')');
   const prompt=`Change only the color of the t-shirt to ${words}. Keep the same person, face, hair, skin, tattoos, pose, body, hands, jeans, background, lighting and framing exactly the same, and keep every fold, wrinkle, seam and the collar of the shirt in the same place. The shirt stays completely blank with no print, logo or text.`;
-  let seed=0;for(const ch of t.id+hex)seed=(seed*31+ch.charCodeAt(0))%2147483647;
+  let seed=0;const tries=LS.get('colrej',{})[colKey(t.id,hex)]||0; // a rejected result gets a new seed next time, not the same picture again
+  for(const ch of t.id+hex+(tries?'#'+tries:''))seed=(seed*31+ch.charCodeAt(0))%2147483647;
   const r=await fetch(base+'/prompt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:colGraph(u.subfolder?u.subfolder+'/'+u.name:u.name,prompt,seed),client_id:'mockup-studio'})});
   const j=await r.json();if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||'ComfyUI rejected the color job. Check that the Qwen Image 2.1 models are installed.');
   const id=j.prompt_id;let out=null;
@@ -3170,7 +3173,7 @@ async function cfColorOne(t,hex,name){const base=cfBase();const src=await tplBlo
   let ob=await (await fetch(base+'/view?'+new URLSearchParams({filename:out.filename,subfolder:out.subfolder||'',type:out.type||'output'}))).blob();
   if(a.naturalWidth>1400)ob=await cfUpscale(ob); // the edit comes back at about 1 MP: sharpen it to match the photo
   const b=await loadImage(URL.createObjectURL(ob));
-  const chk=await colCheck(a,b);if(!chk.ok)throw new Error('kept the preview for '+(name||hex)+' on '+t.name+': '+chk.why);
+  const chk=await colCheck(a,b);if(!chk.ok){const tr=LS.get('colrej',{});tr[colKey(t.id,hex)]=(tr[colKey(t.id,hex)]||0)+1;LS.set('colrej',tr);const er=new Error((name||hex)+' on '+t.name+': '+chk.why);er.reject=true;throw er;}
   const c=document.createElement('canvas');c.width=a.naturalWidth;c.height=a.naturalHeight;const cx=c.getContext('2d');cx.drawImage(a,0,0);
   if(lw<a.naturalWidth){ // keep the original's pixels wherever the edit didn't change anything
     const ed=drawScaled(b,lw,lh),ex=ed.getContext('2d',{willReadFrequently:true}),E=ex.getImageData(0,0,lw,lh),O=lowC.getContext('2d',{willReadFrequently:true}).getImageData(0,0,lw,lh).data;
@@ -3191,7 +3194,7 @@ function colEnqueue(ts,cols,front){CQ.paused=false;const head=[];CQ.halted='';CQ
 async function colWork(){if(CQ.run)return;CQ.run=true;CQ.cancel=false;
   try{while(CQ.list.length&&!CQ.cancel){if(!(await cfAlive())){CQ.paused=true;CQ.dropped=CQ.list.length;CQ.list=[];CQ.halted='ComfyUI closed';break;}
       const j=CQ.list.shift();const t=templates.find(x=>x.id===j.id);if(!t)continue;CQ.cur=j.k;CQ.curJob=j;colUI();
-      try{await cfColorOne(t,j.hex,j.name);CQ.done++;CQ.streak=0;}catch(e){CQ.fail++;CQ.err=e.message;CQ.streak=(CQ.streak||0)+1;
+      try{await cfColorOne(t,j.hex,j.name);CQ.done++;CQ.streak=0;}catch(e){CQ.fail++;CQ.err=e.message;if(!e.reject)CQ.streak=(CQ.streak||0)+1;else CQ.streak=0; // one bad picture is skipped; the rest of the line goes on
         // a job stopped or erroring in ComfyUI ends the whole run, so it never fires job after job
         if(e.halt||CQ.streak>=2){CQ.dropped=CQ.list.length;CQ.list=[];CQ.halted=e.message;}}
       CQ.cur=null;CQ.curJob=null;shirtUI();if(shirtHex()===j.hex){studioFilterChanged();scheduleRender();scheduleGrid();}}}
@@ -3261,7 +3264,7 @@ $('#shirt-pick-none').onclick=()=>{document.querySelectorAll('#shirt-pick-list i
 $('#shirt-pick-go').onclick=async()=>{const all=$('#shirt-pick').dataset.mode==='all',t=curT();if(!t&&!all)return;const cols=[...document.querySelectorAll('#shirt-pick-list input:checked:not(:disabled)')].map(cb=>({hex:cb.dataset.hex,name:cb.dataset.name}));if(!cols.length)return;
   if(!(await cfAlive())){toast('Can\'t reach ComfyUI. Open it on your PC and connect it in the Generate tab.',4500);return;}
   if(all){const j=pickJobs();if(!j){toast('Those colors are already made or in line.');return;}if(j>40&&!confirm(`Queue ${j} AI color photos? That's about ${(j*.55/60).toFixed(1)} hours of GPU time. Keep this tab open; a refresh drops anything still waiting.`))return;
-    colEnqueue(pickTargets(),cols,false);$('#shirt-pick').style.display='none';toast(`Queued ${j} AI color photos for all photos.`);return;}
+    colEnqueue([...pickTargets()].reverse(),cols,false);/* newest photos first */$('#shirt-pick').style.display='none';toast(`Queued ${j} AI color photos for all photos.`);return;}
   colEnqueue(setMates(t),cols,true);$('#shirt-pick').style.display='none';toast('Making '+cols.length+' color'+(cols.length===1?'':'s')+' for this model next.');};
 $('#shirt-stop').onclick=()=>{CQ.cancel=true;CQ.list=[];colUI();};$('#cf-colstop').onclick=()=>$('#shirt-stop').onclick();
 window.__pose=()=>loadPose();window.__sel=()=>JSON.stringify(SEL);window.__box=()=>{const B=curBox();return B;};window.__dots=()=>{const B=curBox();return B?warpDots(B):[];};window.__ms={SY,syncNote,upUI,get CS(){return CS;},cfLift,cfPrompt,get PL(){return PL;},bindSlot,ovOf,ovSet,ovAll,isApproved,layersOf,occAuto,set slotX(v){slot=v;},cfText,armSeeds,canvasSampler,designs,get slot(){return slot;},maskImage,colPut,canonHex,addTemplate,sideMaskTest:sideMask,colorUrls,colKey,CQ,setShirt,shirtSrc,coreColors,shirtUI,renameTemplate,deleteTemplate,LS,curT,get templates(){return templates;},setCur(id){curId=id;}};
