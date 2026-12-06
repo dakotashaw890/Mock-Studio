@@ -292,6 +292,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
         <div style="margin-bottom:8px">
           <div class="row small" id="sel-ctl"><button class="pill" id="sel-all" title="Tick every photo in this list">Select all</button><button class="pill" id="sel-none" title="Untick every photo in this list">Clear</button><button class="pill" id="sel-only" title="Show only ticked photos">Selected only</button></div>
         </div>
+        <div class="row small" id="col-note" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><span id="col-note-t" class="muted"></span><button class="small" id="col-note-all" title="Back to the original black photos">Show all photos</button></div>
         <div class="thumbs" id="thumbs"></div>
         <div class="grid" id="grid" style="display:none"></div>
       </div>
@@ -310,7 +311,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           <div id="shirt-pick-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 10px"></div>
           <div class="row small" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="small" id="shirt-pick-all">All colors</button><button class="small" id="shirt-pick-core">Core colors</button><button class="small" id="shirt-pick-none">None</button><span style="flex:1"></span><button class="small" id="shirt-pick-close">Close</button><button class="small primary" id="shirt-pick-go">Make colors</button></div>
         </div>
-        <p class="small muted" style="margin:8px 0 0">Only colors with AI photos show here. Picking one shows just the photos made in it. ▲ = on your Printify listing.</p>
+        <p class="small muted" style="margin:8px 0 0">Shows only the AI colors made for this photo. Picking one also limits the photo list to photos made in that color. ▲ = on your Printify listing.</p>
       </div>
       <div class="card" data-grp="design">
         <h2><span class="n">2</span>Your designs</h2>
@@ -698,12 +699,16 @@ function allColors(){const out=SHIRT_COLORS.map(c=>[...c]);for(const c of LS.get
 const colName=n=>String(n).toLowerCase().replace(/gr[ae]y/g,'grey').replace(/[^a-z]/g,'');
 function canonHex(name,hex){const k=colName(name),m=SHIRT_COLORS.find(c=>colName(c[0])===k);return m?m[1]:normHex(hex);}
 function normHex(h){if(!h||!/^#?[0-9a-f]{6}$/i.test(h))return null;h='#'+h.replace('#','').toLowerCase();const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16);return (.299*r+.587*g+.114*b)/255<.09?'':h;}
+// a picked color hides photos not made in it: say so, with a way back
+function colNote(){const el=$('#col-note');if(!el)return;const hex=shirtHex(),all=shownAll().length,n=shown().length,on=!!hex&&!GPE.on&&n<all;el.style.display=on?'':'none';
+  if(on)$('#col-note-t').textContent='Showing '+n+' of '+all+' photos: the ones made in '+(allColors().find(c=>c[1]===hex)||['this color'])[0]+'.';}
 function shirtUI(){const box=$('#shirt-sw');if(!box)return;{const pk=$('#shirt-pick'),t0=curT();if(pk&&pk.style.display!=='none'&&(!t0||pk.dataset.tid!==t0.id))pk.style.display='none';}const cur=shirtHex();box.textContent='';const t=curT(),sells=new Set(LS.get('pfcolors',[]).map(c=>canonHex(c.name,c.hex)));
   const base=baseShown(),cnt=hex=>hex?base.filter(x=>hasColor(x.id,hex)).length:base.length;
-  for(const [n,hex] of allColors()){const k=cnt(hex);if(hex&&!k&&hex!==cur)continue;const b=document.createElement('button');
+  // only colors made for the photo that's open, so a click never jumps to another model
+  for(const [n,hex] of allColors()){if(hex&&!(t&&hasColor(t.id,hex)))continue;const k=cnt(hex);const b=document.createElement('button');
     b.className='sw real'+(cur===hex?' on':'')+(sells.has(hex)?' sells':'');b.title=n+(hex?' · '+k+' AI photo'+(k===1?'':'s'):' (original photo)')+(sells.has(hex)?' · on your listing':'');b.style.background=hex||'#161616';b.onclick=()=>setShirt(hex,n);box.append(b);}
   const nm=(allColors().find(c=>c[1]===cur)||[cur?'Custom '+cur:'Black (original photo)'])[0];
-  $('#shirt-name').textContent=nm+(cur?' · '+cnt(cur)+' AI photo'+(cnt(cur)===1?'':'s'):'');colUI();if(typeof xcUI==='function')try{xcUI();}catch(e){}}
+  $('#shirt-name').textContent=nm+(cur?(t&&!hasColor(t.id,cur)?' isn\'t made for this photo, so this is the original':' · '+cnt(cur)+' AI photo'+(cnt(cur)===1?'':'s')):'');colNote();colUI();if(typeof xcUI==='function')try{xcUI();}catch(e){}}
 async function maskImage(t){if(maskImgs.has(t.id))return maskImgs.get(t.id);let m=null;
   if(t.builtin){try{m=await loadImage('models/masks/'+t.id+'.png');}catch(e){m=null;}t._maskExact=!!m;}
   else{m=await diffMask(t);t._maskExact=!!m;if(!m)m=await poseShirtMask(t);}
@@ -2201,6 +2206,7 @@ function setGrid(on){gridOn=on;setTimeout(leftLayout,0);$('#f-view').value=on?'g
 function selChanged(){LS.set('excluded',[...excluded]);if(selOnly)studioFilterChanged();else{if(gridOn)renderGrid();renderThumbs();}}
 $('#sel-all').onclick=()=>{(GPE.on?shown():baseShown()).forEach(t=>excluded.delete(t.id));selChanged();};
 $('#sel-none').onclick=()=>{shown().forEach(t=>excluded.add(t.id));selChanged();};
+$('#col-note-all').onclick=()=>setShirt('','Black');
 $('#sel-only').onclick=()=>{selOnly=!selOnly;$('#sel-only').classList.toggle('on',selOnly);studioFilterChanged();};
 
 
@@ -3029,13 +3035,13 @@ if(sb)sb.auth.onAuthStateChange((ev,ses)=>{setTimeout(pfRefreshAuth,0);setTimeou
 /* ---------- account sync: adjustments and settings follow your login to any computer ---------- */
 var CS={uid:null,state:'off',at:0,timer:null,busy:false,again:false,lastPull:0};
 /* photo and AI color upload status, shown in the Account menu; failures also flag the Account button */
-const SY={photos:null,colors:null,busy:0,ok:0,fail:0,err:'',told:false};
+const SY={photos:null,colors:null,nofile:0,busy:0,ok:0,fail:0,err:'',told:false};
 function syncNote(ok,e){if(ok)SY.ok++;else{if(e&&e._counted)return;if(e&&typeof e==='object')try{e._counted=true;}catch(x){}SY.fail++;SY.err=(e&&(e.message||e.error))||String(e||'unknown error');console.warn('sync',e);
     if(!SY.told){SY.told=true;toast('Uploads to your account are failing. Open Account for details.');}}upUI();}
 function upUI(){const el=$('#sync-up');if(!el)return;const b=$('#acct-btn');const bad=SY.fail>0;
   if(!CS.uid){el.textContent='';el.classList.remove('bad');if(b)b.classList.remove('syncbad');return;}
   const n=x=>x==null?'…':x.toLocaleString();
-  el.textContent=`In your account: ${n(SY.photos)} photos, ${n(SY.colors)} AI colors.`+(SY.busy?` Uploading ${SY.busy}…`:'')+(bad?` ⚠ ${SY.fail} upload${SY.fail===1?'':'s'} failed this session (${SY.err}).`:'');
+  el.textContent=`In your account: ${n(SY.photos)} photos, ${n(SY.colors)} AI colors.`+(SY.nofile&&!SY.busy?` ${SY.nofile} photo${SY.nofile===1?' is':'s are'} missing the image file. Open the site on the computer that added ${SY.nofile===1?'it':'them'} to upload.`:'')+(SY.busy?` Uploading ${SY.busy}…`:'')+(bad?` ⚠ ${SY.fail} upload${SY.fail===1?'':'s'} failed this session (${SY.err}).`:'');
   el.classList.toggle('bad',bad);if(b)b.classList.toggle('syncbad',bad);}
 function syncUI(){upUI();const el=$('#sync-st');if(!el)return;el.textContent=!CS.uid?'':CS.state==='saving'?'Saving to your account…':CS.state==='error'?'Couldn\'t reach your account. Changes are kept here and will save when it reconnects.':'✓ Adjustments saved to your account';}
 function cloudSnapshot(){const m=syncMeta(),d={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k||!k.startsWith('ms_')||k==='ms__meta')continue;const kk=k.slice(3);if(!SYNC_KEY(kk))continue;
@@ -3230,11 +3236,18 @@ $('#shirt-stop').onclick=()=>{CQ.cancel=true;CQ.list=[];colUI();};$('#cf-colstop
 window.__pose=()=>loadPose();window.__sel=()=>JSON.stringify(SEL);window.__box=()=>{const B=curBox();return B;};window.__dots=()=>{const B=curBox();return B?warpDots(B):[];};window.__ms={SY,syncNote,upUI,get CS(){return CS;},cfLift,cfPrompt,get PL(){return PL;},bindSlot,ovOf,ovSet,ovAll,isApproved,layersOf,occAuto,set slotX(v){slot=v;},cfText,armSeeds,canvasSampler,designs,get slot(){return slot;},maskImage,colPut,canonHex,addTemplate,sideMaskTest:sideMask,colorUrls,colKey,CQ,setShirt,shirtSrc,coreColors,shirtUI,renameTemplate,deleteTemplate,LS,curT,get templates(){return templates;},setCur(id){curId=id;}};
 
 /* model photo sync: your added and generated model photos follow your login */
-const MS={busy:false,timers:new Map(),again:false};
+const MS={busy:false,timers:new Map(),again:false,up:new Set()}; // up: photos whose image file still has to go up
 function mdlMeta(r){const m={...r};delete m.blob;return m;}
 function mdlTomb(id){const d=LS.get('mdldel',[]);if(!d.includes(id))d.push(id);LS.set('mdldel',d);mdlSync();}
-function mdlQueue(id,isNew){if(!CS.uid||!sb||memoryMode)return;clearTimeout(MS.timers.get(id));
-  MS.timers.set(id,setTimeout(async()=>{MS.timers.delete(id);try{const r=await idbTx('readonly',st=>st.get(id));if(r)await mdlPush(r,isNew);}catch(e){}},isNew?300:1500));}
+function mdlQueue(id,isNew){if(!CS.uid||!sb||memoryMode)return;clearTimeout(MS.timers.get(id));if(isNew)MS.up.add(id);
+  // the fit saves details right after a photo is added; that must not turn the waiting image upload into a details-only save
+  MS.timers.set(id,setTimeout(async()=>{MS.timers.delete(id);const up=MS.up.delete(id);try{const r=await idbTx('readonly',st=>st.get(id));if(r)await mdlPush(r,up);}catch(e){if(up)MS.up.add(id);}},isNew?300:1500));}
+// image files in the account's folder (names only)
+async function mdlFiles(){const out=new Set();for(let off=0;;off+=1000){const {data,error}=await sb.storage.from('models').list(CS.uid,{limit:1000,offset:off,sortBy:{column:'name',order:'asc'}});if(error)throw error;for(const f of data||[])out.add(f.name);if(!data||data.length<1000)return out;}}
+// photos listed in the account whose image never went up: send it from this computer if it's here
+async function mdlHeal(rows){const have=await mdlFiles(),miss=rows.filter(r=>!r.deleted&&!have.has(r.id+'.jpg'));SY.nofile=miss.length;upUI();
+  for(const r of miss){const l=await idbTx('readonly',st=>st.get(r.id));if(!l||!l.blob)continue;SY.busy++;upUI();
+    try{const up=await sb.storage.from('models').upload(CS.uid+'/'+r.id+'.jpg',l.blob,{upsert:true,contentType:l.blob.type||'image/jpeg'});if(up.error)throw up.error;SY.nofile--;syncNote(true);}catch(e){syncNote(false,e);}finally{SY.busy--;upUI();}}}
 async function mdlPush(r,upload){SY.busy++;upUI();try{await mdlPush0(r,upload);syncNote(true);}catch(e){syncNote(false,e);throw e;}finally{SY.busy--;upUI();}}
 async function mdlPush0(r,upload){const path=CS.uid+'/'+r.id+'.jpg';
   if(upload){const up=await sb.storage.from('models').upload(path,r.blob,{upsert:true,contentType:r.blob.type||'image/jpeg'});if(up.error)throw up.error;}
@@ -3257,6 +3270,7 @@ async function mdlSync(){if(!CS.uid||!sb||memoryMode||!idb)return;if(MS.busy){MS
       if(r.deleted){if(l){await idbTx('readwrite',st=>st.delete(r.id));await colDropModel(r.id);localImgs.delete(r.id);changed=true;}continue;}
       if(!l){const {data:b,error:e}=await sb.storage.from('models').download(r.path);if(e||!b)continue;await idbTx('readwrite',st=>st.put({...r.meta,id:r.id,blob:b,updatedAt:rt}));changed=true;}
       else{const lt=l.updatedAt||l.createdAt||0;if(rt>lt+1000){await idbTx('readwrite',st=>st.put({...l,...r.meta,id:r.id,blob:l.blob,updatedAt:rt}));changed=true;}else if(lt>rt+1000)await mdlPush(l,false);}}
+    try{await mdlHeal(rows);}catch(e){syncNote(false,e);}
     // photos only on this computer: new ones go up to your account. Old ones (made before your account had any photos) were most likely
     // deleted on another computer before syncing existed, so they are not uploaded automatically: you choose once.
     const first=rows.length?Math.min(...rows.map(r=>Date.parse(r.updated_at))):Infinity,born=l=>l.createdAt||(+String(l.id).replace(/^u/,''))||0;
