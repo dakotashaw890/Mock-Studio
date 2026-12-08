@@ -2904,7 +2904,8 @@ async function pfRefreshAuth(){
   if(!sb){$('#pf-auth-msg').textContent='Sign-in service didn\'t load. Check your connection and reload.';return;}
   const {data:{session}}=await sb.auth.getSession();acctUI(session);
   $('#pf-auth').style.display=session?'none':'block';$('#pf-app').style.display=session?'block':'none';if(session)$('#auth').classList.remove('on');
-  if(!session)return;
+  if(!session){pfForget();return;}
+  if(PF.uid!==session.user.id){if(PF.uid)pfForget();PF.uid=session.user.id;PF.page=1;}
   $('#pf-who').textContent=session.user.email;
   const {data,error}=await sb.from('printify_connections').select('shops').maybeSingle();
   const connected=!error&&!!data;
@@ -2913,23 +2914,39 @@ async function pfRefreshAuth(){
     if(PF.shops.length>1){const o=document.createElement('option');o.value='all';o.textContent='All shops ('+PF.shops.map(x=>x.title).join(' + ')+')';sel.prepend(o);}
     const want=LS.get('pfshop','all'),ok=want==='all'?PF.shops.length>1:PF.shops.some(x=>String(x.id)===String(want));
     PF.shop=ok?(want==='all'?'all':+want):(PF.shops[0]?PF.shops[0].id:null);if(PF.shop)sel.value=String(PF.shop);
-    if(PF.shop){PF.page=1;pfLoadProducts();}else pfMsg('No shops found on this Printify account.');}
+    if(PF.shop)pfLoadProducts();else pfMsg('No shops found on this Printify account.');}
 }
 // several sign-in events fire on page load and each one loaded the list; their answers all got added, so every product showed 2-3 times.
 // Only the newest request now fills the list, and it's cleared right before filling.
 let PF_REQ=0;const PF_PSHOP=new Map(); // product id -> the shop it came from
 const pfShopOf=id=>PF_PSHOP.get(id)||(PF.shop==='all'?(PF.shops[0]||{}).id:PF.shop);
-async function pfLoadProducts(){
-  const box=$('#pf-products'),my=++PF_REQ;box.textContent='';pfMsg('Loading products…');
-  try{const ids=PF.shop==='all'?PF.shops.map(x=>x.id):[PF.shop];
-    const rs=await Promise.all(ids.map(id=>pfCall('products',{shop_id:id,page:PF.page}).then(r=>({id,r})).catch(e=>({id,r:{products:[],last_page:1},err:e}))));
-    if(my!==PF_REQ)return;box.textContent='';if(rs.every(x=>x.err))throw rs[0].err;
-    const r={products:[],last_page:Math.max(1,...rs.map(x=>x.r.last_page||1))};
-    for(const x of rs)for(const p of x.r.products||[]){if(x.r.page&&x.r.page<PF.page)continue;PF_PSHOP.set(p.id,x.id);p._shop=x.id;r.products.push(p);}
-    PF.last=r.last_page;pfMsg(rs.some(x=>x.err)?'One shop couldn\'t be loaded: '+rs.find(x=>x.err).err.message:'');
-    const seen=new Set();r.products=r.products.filter(p=>!seen.has(p.id)&&seen.add(p.id));
-    $('#pf-page').textContent='Page '+PF.page+' of '+PF.last;$('#pf-prev').disabled=PF.page<=1;$('#pf-next').disabled=PF.page>=PF.last;
-    if(!r.products.length){pfMsg('No products in this shop yet.');return;}
+// Printify takes 10-15 s to answer a product list, so the last answer is kept in this browser: it shows at once, and Printify is only asked again when it's over 10 minutes old or you press Refresh.
+const PF_FRESH=600000,PF_WAIT=new Map();
+const pfKey=(id,page)=>PF.uid+':'+id+':'+page;
+const pfKept=k=>{try{return (JSON.parse(localStorage.getItem('pf_products'))||{})[k]||null;}catch(e){return null;}};
+function pfKeep(k,r){try{let m={};try{m=JSON.parse(localStorage.getItem('pf_products'))||{};}catch(e){}
+  m[k]={t:Date.now(),r};const old=Object.keys(m).sort((x,y)=>m[y].t-m[x].t).slice(40);for(const o of old)delete m[o];localStorage.setItem('pf_products',JSON.stringify(m));}catch(e){}}
+function pfForget(){PF.uid=null;PF_REQ++;PF_WAIT.clear();PF_PSHOP.clear();PF_SHOWN='';$('#pf-products').textContent='';try{localStorage.removeItem('pf_products');}catch(e){}if(window.caches)caches.delete('pf-art').catch(()=>{});}
+function pfAsk(id,page){const k=pfKey(id,page);if(PF_WAIT.has(k))return PF_WAIT.get(k); // same question already on its way: share the answer
+  const w=pfCall('products',{shop_id:id,page}).then(r=>{if(PF_WAIT.get(k)===w)pfKeep(k,r);return r;}).finally(()=>{if(PF_WAIT.get(k)===w)PF_WAIT.delete(k);});
+  PF_WAIT.set(k,w);return w;}
+let PF_SHOWN='';
+async function pfLoadProducts(force){
+  const my=++PF_REQ,page=PF.page,ids=PF.shop==='all'?PF.shops.map(x=>x.id):[PF.shop];
+  const rs=ids.map(id=>{const c=pfKept(pfKey(id,page));return {id,r:c&&c.r,old:force||!c||Date.now()-c.t>PF_FRESH};});
+  const ask=rs.filter(x=>x.old);let left=ask.length;
+  const show=()=>{if(my!==PF_REQ)return;const have=rs.filter(x=>x.r),bad=rs.find(x=>x.err);
+    if(have.length)pfShowProducts(have,page);else{$('#pf-products').textContent='';PF_SHOWN='';}
+    const n=have.reduce((a,x)=>a+(x.r.products||[]).length,0);
+    pfMsg(left?(have.length?'Checking Printify for changes…':'Loading products… Printify can take 10–15 seconds the first time.'):bad?(have.length?'One shop couldn\'t be updated: ':'')+bad.err.message:n?'':'No products in this shop yet.');};
+  show();
+  await Promise.all(ask.map(x=>pfAsk(x.id,page).then(r=>{x.r=r;},e=>{x.err=e;}).then(()=>{left--;show();})));
+}
+function pfShowProducts(rs,page){
+    const box=$('#pf-products'),r={products:[],last_page:Math.max(1,...rs.map(x=>x.r.last_page||1))},seen=new Set();
+    for(const x of rs)for(const p of x.r.products||[]){if(x.r.page&&x.r.page<page||seen.has(p.id))continue;seen.add(p.id);PF_PSHOP.set(p.id,x.id);r.products.push({...p,_shop:x.id});}
+    PF.last=r.last_page;$('#pf-page').textContent='Page '+page+' of '+PF.last;$('#pf-prev').disabled=page<=1;$('#pf-next').disabled=page>=PF.last;
+    const sig=JSON.stringify([PF.shop,page,r.products]);if(sig===PF_SHOWN)return;PF_SHOWN=sig;box.textContent=''; // nothing changed: leave the list alone
     for(const p of r.products){
       const d=document.createElement('div');d.className='titem';
       const im=document.createElement('img');im.alt='';im.loading='lazy';if(p.image)im.src=p.image;
@@ -2941,18 +2958,25 @@ async function pfLoadProducts(){
       ck.onchange=()=>{if(ck.checked)PFSEL.set(p.id,p.title);else PFSEL.delete(p.id);pfSelUI();};cb.append(ck,'Include in listing kits');
       b.append(t,pos,btn,cb);d.append(im,b);box.append(d);
     }
-  }catch(e){if(my===PF_REQ)pfMsg(e.message);}
 }
 function b64Blob(b64,type){const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type});}
+// artwork files never change under the same Printify image id, so full-quality ones are kept in this browser (newest 60)
+async function pfArt(shop,im){const uid=PF.uid,url=location.origin+'/pf-art/'+encodeURIComponent(uid+'-'+im.id);let c=null;
+  try{c=window.caches&&uid?await caches.open('pf-art'):null;const h=c&&await c.match(url);if(h){const b=await h.blob();return new File([b],decodeURIComponent(h.headers.get('x-name')||'printify-art.png'),{type:b.type});}}catch(e){c=null;}
+  const art=await pfCall('image',{shop_id:shop,image_id:im.id,src:im.src||''}),file=new File([b64Blob(art.data,art.type)],art.name||'printify-art.png',{type:art.type});
+  if(art.preview){file.pfPreview=true;return file;}
+  if(c&&PF.uid===uid)(async()=>{await c.put(url,new Response(file,{headers:{'Content-Type':file.type,'x-name':encodeURIComponent(file.name)}}));const k=await c.keys();for(const o of k.slice(0,Math.max(0,k.length-60)))await c.delete(o);})().catch(()=>{});
+  return file;}
 async function pfFetchProduct(id,step,opts){ // loads a product's artwork and Printify placement without touching the studio
   const SH=pfShopOf(id);const p=await pfCall('product',{shop_id:SH,product_id:id});
   const usable=p.placements.filter(x=>POS2SLOT[x.position]&&x.images.length&&x.area);
   const out={p,usable,linked:{shop_id:SH,product_id:p.id,title:p.title,parts:[]},slots:{},preview:false};
-  for(const pl of usable){
-    const im=pl.images[0],slotName=POS2SLOT[pl.position];if(step)step(pl.position.replace('_',' '));
-    const art=await pfCall('image',{shop_id:SH,image_id:im.id,src:im.src||''});
-    const file=new File([b64Blob(art.data,art.type)],art.name||'printify-art.png',{type:art.type});
-    const d=await loadDesignFile(file);d.artFrac=1;d.artPx=im.width||d.w;if(art.preview)out.preview=true;
+  if(step&&usable.length)step('artwork');const got=new Map(); // all artwork downloads at once; the same file on two spots downloads once
+  for(const pl of usable){const im=pl.images[0];if(!got.has(im.id))got.set(im.id,pfArt(SH,im));}
+  const files=await Promise.all(usable.map(pl=>got.get(pl.images[0].id)));
+  for(const [i,pl] of usable.entries()){
+    const im=pl.images[0],slotName=POS2SLOT[pl.position],file=files[i];
+    const d=await loadDesignFile(file);d.artFrac=1;d.artPx=im.width||d.w;if(file.pfPreview)out.preview=true;
     const imgW=im.width||d.w,imgH=im.height||d.h,wPx=im.scale*pl.area.width,hPx=wPx*imgH/imgW;
     const pl2={inches:wPx/300,rot:+im.angle||0,curve:0,yaw:0,bend:0};
     if(slotName==='front'){pl2.top=(im.y*pl.area.height-hPx/2)/300;pl2.cx=(im.x-0.5)*pl.area.width/300;}
@@ -3055,11 +3079,11 @@ $('#pf-signup').onclick=async()=>{if(!sb)return;const email=$('#pf-email').value
 
 $('#pf-connect-btn').onclick=async()=>{const t=$('#pf-token').value.trim();if(!t){pfMsg('Paste your token first.');return;}
   $('#pf-connect-btn').disabled=true;pfMsg('Checking token with Printify…');
-  try{await pfCall('connect',{token:t});$('#pf-token').value='';pfMsg('Connected.');pfRefreshAuth();}catch(e){pfMsg(e.message);}finally{$('#pf-connect-btn').disabled=false;}};
+  try{await pfCall('connect',{token:t});pfForget();$('#pf-token').value='';pfMsg('Connected.');pfRefreshAuth();}catch(e){pfMsg(e.message);}finally{$('#pf-connect-btn').disabled=false;}};
 $('#pf-disconnect').onclick=async()=>{if(!await confirmDlg('Disconnect Printify?','Deletes your stored token. Your Printify account isn\'t changed.','Disconnect'))return;
-  try{await pfCall('disconnect');PF.linked=null;pfLinkedUI();pfMsg('');pfRefreshAuth();}catch(e){pfMsg(e.message);}};
+  try{await pfCall('disconnect');pfForget();PF.linked=null;pfLinkedUI();pfMsg('');pfRefreshAuth();}catch(e){pfMsg(e.message);}};
 $('#pf-shop').onchange=e=>{const v=e.target.value;PF.shop=v==='all'?'all':+v;LS.set('pfshop',v);PF.page=1;pfLoadProducts();};
-$('#pf-refresh').onclick=()=>pfLoadProducts();
+$('#pf-refresh').onclick=()=>pfLoadProducts(true);
 $('#pf-prev').onclick=()=>{if(PF.page>1){PF.page--;pfLoadProducts();}};
 $('#pf-next').onclick=()=>{if(PF.page<PF.last){PF.page++;pfLoadProducts();}};
 if(sb)sb.auth.onAuthStateChange((ev,ses)=>{setTimeout(pfRefreshAuth,0);setTimeout(()=>cloudLogin(ses),0);});
