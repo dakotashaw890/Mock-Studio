@@ -3123,13 +3123,21 @@ async function applyCloudState(){OVM=null;SHIRT=null;colorPacks.clear();smallPac
   await reload();for(const v of ['front','left','right','back'])if(designs[v])loadPlacement(v);bindSlot(slot);syncSliders();tsUI();renderThumbs();scheduleRender();scheduleGrid();}
 async function cloudLogin(ses){const uid=ses&&ses.user?ses.user.id:null;if(uid===CS.uid)return;CS.uid=uid;if(!uid){CS.state='off';syncUI();return;}
   try{await cloudPull();}catch(e){CS.state='error';syncUI();}
-  mdlSync();gpSync();}
+  colCloudList();mdlSync();gpSync();}
 
 /* ---------- real shirt colors: ComfyUI repaints the shirt; photos sync to the account ---------- */
 async function colLoad(){try{const all=(await colTx('readonly',st=>st.getAll()))||[];for(const c of all)if(!colorUrls.has(c.k))colorUrls.set(c.k,URL.createObjectURL(c.blob));}catch(e){}}
 function colAlias(id,hex){let k=colKey(id,hex);if(colorUrls.has(k))return k;
   for(const c of LS.get('pfcolors',[])){const raw=normHex(c.hex);if(raw&&raw!==hex&&canonHex(c.name,c.hex)===hex&&colorUrls.has(colKey(id,raw)))return colKey(id,raw);}return null;}
 function hasColor(id,hex){return !!colAlias(id,hex);}
+/* made at all: in this browser, or in the account (still downloading). Counts and the AI color queue use this, so they never offer to remake a color the account already has */
+var cloudCols=new Set();
+function colMade(id,hex){if(hasColor(id,hex)||cloudCols.has(colKey(id,hex)))return true;
+  for(const c of LS.get('pfcolors',[])){const raw=normHex(c.hex);if(raw&&raw!==hex&&canonHex(c.name,c.hex)===hex&&cloudCols.has(colKey(id,raw)))return true;}return false;}
+// one quick list of every color in the account, read at sign-in before the slow image downloads
+async function colCloudList(){if(!CS.uid||!sb)return;try{const {data,error}=await sbAll(()=>sb.from('model_colors').select('model_id,hex').order('model_id').order('hex'));if(error||!data)return;
+  cloudCols.clear();for(const c of data)cloudCols.add(colKey(c.model_id,c.hex));if(SY.colors==null){SY.colors=data.length;upUI();}
+  if($('#shirt-pick')&&$('#shirt-pick').style.display!=='none')pickList();if($('#cov')&&$('#cov').style.display==='flex')covSoon();}catch(e){}}
 async function colorImg(id,hex){const k=colAlias(id,hex);if(!k)return null;if(colorImgCache.has(k))return colorImgCache.get(k);
   try{const im=await loadImage(colorUrls.get(k));colorImgCache.set(k,im);return im;}catch(e){return null;}}
 async function shirtSrc(t){const hex=shirtHex();if(hex){const im=await colorImg(t.id,hex);if(im)return {img:im,rc:null};}
@@ -3140,7 +3148,7 @@ async function colPut(id,hex,blob,push){const k=colKey(id,hex);await colTx('read
   const firstForId=![...colorUrls.keys()].some(x=>x!==k&&x.startsWith(id+'|'));maskImgs.delete(id);occAuto.delete(id);
   if(firstForId){const t=templates.find(x=>x.id===id);if(t&&!t.builtin){fitRes.delete(id);fitMasks.delete(id);sideMasks.delete(id);t._fitted=false;for(const sd of ['left','right'])if(!isManual(t,sd)&&t.sleeves)delete t.sleeves[sd];}}
   colorPacks.clear();smallPacks.clear();if(push)colPush({k,model_id:id,hex,blob});}
-async function colDropModel(id){try{const all=(await colTx('readonly',st=>st.getAll()))||[];for(const c of all)if(c.model_id===id){await colTx('readwrite',st=>st.delete(c.k));colorUrls.delete(c.k);colorImgCache.delete(c.k);}}catch(e){}}
+async function colDropModel(id){for(const k of [...cloudCols])if(k.startsWith(id+'|'))cloudCols.delete(k);try{const all=(await colTx('readonly',st=>st.getAll()))||[];for(const c of all)if(c.model_id===id){await colTx('readwrite',st=>st.delete(c.k));colorUrls.delete(c.k);colorImgCache.delete(c.k);}}catch(e){}}
 function setMates(t){if(t.setId)return templates.filter(x=>x.setId===t.setId);
   if(t.builtin){const b=t.id.replace(/[lr]$/,'');return templates.filter(x=>x.builtin&&x.id.replace(/[lr]$/,'')===b);}return [t];}
 const CORE_DEFAULT=[['White','#f3f3f0'],['Athletic Heather','#b4b3b0'],['Dark Grey Heather','#48494d'],['Navy','#1e2843'],['Military Green','#4b5338']];
@@ -3212,12 +3220,12 @@ async function cfColorOne(t,hex,name){const base=cfBase();const src=await tplBlo
 const NO_GEN=['natural','pink','mustard'];
 /* front: jobs you asked for on the photo you're looking at go to the head of the line (in the order asked) instead of waiting behind earlier ones */
 function colEnqueue(ts,cols,front){CQ.paused=false;const head=[];CQ.halted='';CQ.dropped=0;CQ.streak=0;for(const t of ts)if(t&&!t.scene)for(const c of cols){if(!c.hex||NO_GEN.includes(colName(c.name||''))||NO_GEN.some(n=>SHIRT_COLORS.some(sc=>colName(sc[0])===n&&sc[1]===c.hex)))continue;const k=colKey(t.id,c.hex);
-    if(hasColor(t.id,c.hex)||CQ.cur===k)continue;const at=CQ.list.findIndex(j=>j.k===k);
+    if(colMade(t.id,c.hex)||CQ.cur===k)continue;const at=CQ.list.findIndex(j=>j.k===k);
     if(front){if(at>=0)CQ.list.splice(at,1);head.push({k,id:t.id,hex:c.hex,name:c.name});}else if(at<0)CQ.list.push({k,id:t.id,hex:c.hex,name:c.name});}
   if(head.length)CQ.list.unshift(...head);colUI();colWork();}
 async function colWork(){if(CQ.run)return;CQ.run=true;CQ.cancel=false;
   try{while(CQ.list.length&&!CQ.cancel){if(!(await cfAlive())){CQ.paused=true;CQ.dropped=CQ.list.length;CQ.list=[];CQ.halted='ComfyUI closed';break;}
-      const j=CQ.list.shift();const t=templates.find(x=>x.id===j.id);if(!t)continue;CQ.cur=j.k;CQ.curJob=j;colUI();
+      const j=CQ.list.shift();const t=templates.find(x=>x.id===j.id);if(!t||colMade(j.id,j.hex))continue;CQ.cur=j.k;CQ.curJob=j;colUI();
       try{await cfColorOne(t,j.hex,j.name);CQ.done++;CQ.streak=0;}catch(e){CQ.fail++;CQ.err=e.message;if(!e.reject)CQ.streak=(CQ.streak||0)+1;else CQ.streak=0; // one bad picture is skipped; the rest of the line goes on
         // a job stopped or erroring in ComfyUI ends the whole run, so it never fires job after job
         if(e.halt||CQ.streak>=2){CQ.dropped=CQ.list.length;CQ.list=[];CQ.halted=e.message;}}
@@ -3231,8 +3239,8 @@ function covRender(){const tb=$('#cov-t');if(!tb)return;const ts=shownAll().filt
   const waiting=new Set([...(CQ.cur?[CQ.cur]:[]),...CQ.list.map(j=>j.k)]);
   let have=0;const tot=ts.length*cols.length;
   const head=document.createElement('thead'),hr=document.createElement('tr');const h0=document.createElement('th');h0.className='nm';h0.textContent=ts.length+' photos';hr.append(h0);
-  for(const [n,hex] of cols){const th=document.createElement('th');const miss=ts.filter(t=>!hasColor(t.id,hex)&&!waiting.has(colKey(t.id,hex)));
-    th.innerHTML='<span class="dot" style="background:'+hex+'"></span><div>'+n+(sells.has(hex)?' ▲':'')+'</div><div class="muted">'+(ts.length-ts.filter(t=>!hasColor(t.id,hex)).length)+'/'+ts.length+'</div>';
+  for(const [n,hex] of cols){const th=document.createElement('th');const miss=ts.filter(t=>!colMade(t.id,hex)&&!waiting.has(colKey(t.id,hex)));
+    th.innerHTML='<span class="dot" style="background:'+hex+'"></span><div>'+n+(sells.has(hex)?' ▲':'')+'</div><div class="muted">'+ts.filter(t=>colMade(t.id,hex)).length+'/'+ts.length+'</div>';
     if(miss.length){const b=document.createElement('button');b.className='small';b.textContent='Make '+miss.length;b.title='Queue '+n+' for every photo here that doesn\'t have it';b.onclick=()=>{colEnqueue(miss,[{name:n,hex}]);covRender();};th.append(b);}
     hr.append(th);}
   head.append(hr);const body=document.createElement('tbody');
@@ -3240,7 +3248,7 @@ function covRender(){const tb=$('#cov-t');if(!tb)return;const ts=shownAll().filt
     const im=document.createElement('img');im.src=tplSrc(t);im.loading='lazy';im.alt='';const sp=document.createElement('span');sp.textContent=t.name;nb.append(im,sp);nb.title='Open in the studio';
     nb.onclick=()=>{$('#cov').style.display='none';if(editMode)cancelEdit();if(!shown().some(x=>x.id===t.id))setShirt('','Black');curId=t.id;renderThumbs();scheduleRender();};td.append(nb);tr.append(td);
     for(const [n,hex] of cols){const c=document.createElement('td');const k=colKey(t.id,hex);
-      if(hasColor(t.id,hex)){have++;c.innerHTML='<span class="have" title="'+n+': made">✓</span>';}
+      if(colMade(t.id,hex)){have++;c.innerHTML='<span class="have" title="'+n+(hasColor(t.id,hex)?': made':': made (still downloading to this browser)')+'">✓</span>';}
       else if(waiting.has(k)){c.innerHTML='<span class="wait" title="'+n+': waiting in the queue">…</span>';}
       else{const b=document.createElement('button');b.className='mk';b.textContent='+';b.title='Make '+n+' for '+t.name;b.onclick=()=>{colEnqueue([t],[{name:n,hex}],true);covRender();};c.append(b);}
       tr.append(c);}
@@ -3251,7 +3259,7 @@ function covRender(){const tb=$('#cov-t');if(!tb)return;const ts=shownAll().filt
 addEventListener('pagehide',()=>{CQ.unloading=true;});addEventListener('beforeunload',()=>{colSave();CQ.unloading=true;});
 function colSave(){if(!CQ.restored||CQ.unloading)return;const now=[...(CQ.curJob?[CQ.curJob]:[]),...CQ.list],ks=new Set(now.map(j=>colKey(j.id,j.hex)));
   LS.set('colq',[...now,...(CQ.pend||[]).filter(j=>!ks.has(colKey(j.id,j.hex)))].map(j=>({id:j.id,hex:j.hex,name:j.name})));}
-function colRestoreCheck(){const saved=LS.get('colq',[]);const jobs=saved.filter(j=>templates.some(t=>t.id===j.id)&&!hasColor(j.id,j.hex));CQ.restored=true;
+function colRestoreCheck(){const saved=LS.get('colq',[]);const jobs=saved.filter(j=>templates.some(t=>t.id===j.id)&&!colMade(j.id,j.hex));CQ.restored=true;
   if(!jobs.length){LS.set('colq',[]);return;}CQ.pend=jobs;
   $('#colq-resume-t').textContent=`${jobs.length} AI color${jobs.length===1?' was':'s were'} still waiting when the page closed.`;$('#colq-resume').style.display='';
   $('#colq-go').onclick=()=>{$('#colq-resume').style.display='none';CQ.pend=null;for(const j of jobs){const t=templates.find(x=>x.id===j.id);if(t)colEnqueue([t],[{name:j.name,hex:j.hex}]);}};
@@ -3267,14 +3275,14 @@ function pickList(){const t=curT(),box=$('#shirt-pick-list');box.textContent='';
   $('#shirt-pick-q').textContent=all?`Which colors should ComfyUI make for all ${pickTargets().length} photos that aren't hidden?`:'Which colors should ComfyUI make for this model and its pair?';
   const mates=pickTargets(),core=new Set(coreColors().map(c=>c.hex));
   const skip=c=>!c[1]||NO_GEN.includes(colName(c[0]));
-  for(const c of allColors()){if(skip(c))continue;const made=mates.length&&mates.every(m=>hasColor(m.id,c[1])),queued=mates.some(m=>CQ.cur===colKey(m.id,c[1])||CQ.list.some(j=>j.k===colKey(m.id,c[1])));
+  for(const c of allColors()){if(skip(c))continue;const made=mates.length&&mates.every(m=>colMade(m.id,c[1])),queued=mates.some(m=>CQ.cur===colKey(m.id,c[1])||CQ.list.some(j=>j.k===colKey(m.id,c[1])));
     const l=document.createElement('label');l.className='row small';l.style.gap='6px';
     const cb=document.createElement('input');cb.type='checkbox';cb.dataset.hex=c[1];cb.dataset.name=c[0];cb.disabled=made;cb.checked=!made&&!queued&&core.has(c[1]);
     const dot=document.createElement('span');dot.style.cssText=`width:14px;height:14px;border-radius:50%;background:${c[1]};border:1px solid #666;flex:none`;
     const tx=document.createElement('span');tx.textContent=c[0]+(made?' (made)':queued?' (in line)':'');if(made)tx.className='muted';
     l.append(cb,dot,tx);box.appendChild(l);}
   pickCount();}
-function pickJobs(){const hx=[...document.querySelectorAll('#shirt-pick-list input:checked:not(:disabled)')].map(cb=>cb.dataset.hex);let j=0;for(const m of pickTargets())for(const h of hx)if(!hasColor(m.id,h)&&CQ.cur!==colKey(m.id,h)&&!CQ.list.some(q=>q.k===colKey(m.id,h)))j++;return j;}
+function pickJobs(){const hx=[...document.querySelectorAll('#shirt-pick-list input:checked:not(:disabled)')].map(cb=>cb.dataset.hex);let j=0;for(const m of pickTargets())for(const h of hx)if(!colMade(m.id,h)&&CQ.cur!==colKey(m.id,h)&&!CQ.list.some(q=>q.k===colKey(m.id,h)))j++;return j;}
 function pickCount(){const n=[...document.querySelectorAll('#shirt-pick-list input:checked:not(:disabled)')].length;const b=$('#shirt-pick-go');b.textContent=n?`Make ${n} color${n===1?'':'s'}`:'Make colors';b.disabled=!n;
   const j=pickJobs(),min=Math.round(j*.55);$('#shirt-pick-est').textContent=n?`${j} photo${j===1?'':'s'} to make, about ${min<90?Math.max(1,min)+' min':(min/60).toFixed(1)+' hours'}. Keep this tab open until it finishes.`:'About 30 seconds per color per photo.';}
 $('#shirt-pick-list').addEventListener('change',pickCount);
@@ -3312,7 +3320,7 @@ async function mdlPush0(r,upload){const path=CS.uid+'/'+r.id+'.jpg';
   const {error}=await sb.from('model_photos').upsert({user_id:CS.uid,id:r.id,meta:mdlMeta(r),path,deleted:!!r.trashed,updated_at:new Date(r.updatedAt||r.createdAt||Date.now()).toISOString()});if(error)throw error;}
 async function colPush(c){if(!CS.uid||!sb)return;SY.busy++;upUI();try{const path=CS.uid+'/c/'+String(c.model_id).replace(/[^\w.-]/g,'_')+'_'+c.hex.slice(1)+'.jpg'; // Supabase file names can't hold '~'
   const up=await sb.storage.from('models').upload(path,c.blob,{upsert:true,contentType:'image/jpeg'});if(up.error)throw up.error;
-  const {error}=await sb.from('model_colors').upsert({user_id:CS.uid,model_id:c.model_id,hex:c.hex,path});if(error)throw error;
+  const {error}=await sb.from('model_colors').upsert({user_id:CS.uid,model_id:c.model_id,hex:c.hex,path});if(error)throw error;cloudCols.add(colKey(c.model_id,c.hex));
   if(SY.colors!=null)SY.colors++;syncNote(true);}catch(e){syncNote(false,e);}finally{SY.busy--;upUI();}}
 // Supabase returns at most 1000 rows per request: read a whole table page by page
 async function sbAll(mk){const out=[];for(let from=0;;from+=1000){const {data,error}=await mk().range(from,from+999);if(error)return {data:null,error};out.push(...(data||[]));if(!data||data.length<1000)return {data:out,error:null};}}
@@ -3347,12 +3355,12 @@ async function mdlSync(){if(!CS.uid||!sb||memoryMode||!idb)return;if(MS.busy){MS
         for(const l of ask){await idbTx('readwrite',st=>st.delete(l.id));await colDropModel(l.id);localImgs.delete(l.id);}changed=true;toast('Removed '+ask.length+' old photo'+(ask.length>1?'s':'')+' from this computer.');}
       else{LS.set('mdlkeep',[...keep,...ask.map(l=>l.id)]);for(const l of ask)await mdlPush(l,true);}}
     const {data:crows,error:cerr}=await sbAll(()=>sb.from('model_colors').select('model_id,hex,path').order('model_id').order('hex'));if(cerr)throw cerr;const del=new Set(rows.filter(r=>r.deleted).map(r=>r.id));SY.colors=crows.filter(c=>!del.has(c.model_id)).length;upUI();const lc=(await colTx('readonly',st=>st.getAll()).catch(()=>[]))||[];
-    const lk=new Set(lc.map(c=>c.k)),rk=new Set((crows||[]).map(c=>colKey(c.model_id,c.hex)));
+    const lk=new Set(lc.map(c=>c.k)),rk=new Set((crows||[]).map(c=>colKey(c.model_id,c.hex)));cloudCols.clear();for(const k of rk)cloudCols.add(k);
     for(const c of crows||[]){if(lk.has(colKey(c.model_id,c.hex))||del.has(c.model_id))continue;const {data:b,error:e}=await sb.storage.from('models').download(c.path);if(e||!b)continue;await colPut(c.model_id,c.hex,b,false);changed=true;}
     for(const c of lc)if(!rk.has(c.k))await colPush(c);
   }catch(e){syncNote(false,e);}
   finally{MS.busy=false;if(changed){await reload();colorPacks.clear();smallPacks.clear();shirtUI();scheduleRender();scheduleGrid();}else{const n=$('#mp-trash-n'),c=trashList().length;if(n&&n.textContent!==(c?' '+c:''))renderList();}if(MS.again){MS.again=false;mdlSync();}}}
-addEventListener('focus',()=>{if(CS.uid&&Date.now()-CS.lastPull>20000){cloudPull().catch(()=>{});mdlSync();gpSync();}});
+addEventListener('focus',()=>{if(CS.uid&&Date.now()-CS.lastPull>20000){cloudPull().catch(()=>{});colCloudList();mdlSync();gpSync();}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&CS.uid&&CS.timer&&CS.state==='saving'){clearTimeout(CS.timer);cloudPush();}});
 pfRefreshAuth();
 
