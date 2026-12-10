@@ -1497,7 +1497,9 @@ const curT=()=>(GPE.on&&GPE.vts.find(t=>t.id===curId))||templates.find(t=>t.id==
 /* which way a photo's body is turned: 'left' / 'right' (toward that edge of the photo), 'straight' (facing the camera), or null (old side views).
    Saved facing first, then the one found when the photo was fitted, then the generator's name ("turned left"). */
 function faceDir(t){if(viewOf(t)==='back')return 'behind';return t.dirOv||autoDir(t);}
-function autoDir(t){const f=t.facing||t._facing;if(f==='left'||f==='right')return f;const m=/turned (left|right)/i.exec(t.name||'');if(m)return m[1].toLowerCase();return viewOf(t)==='front'?'straight':null;}
+/* your own photos keep the angle chosen at upload or by the generator (saved in facing). The facing detected when a photo is fitted is only used for built-ins:
+   detection runs when a photo is first opened and calls a slight shoulder turn left/right, so straight uploads jumped out of the Straight filter as you clicked them */
+function autoDir(t){const f=t.facing||(t.builtin?t._facing:null);if(f==='left'||f==='right')return f;const m=/turned (left|right)/i.exec(t.name||'');if(m)return m[1].toLowerCase();return viewOf(t)==='front'?'straight':null;}
 function dirMatch(t,d){return d==='all'||faceDir(t)===d;}
 let selOnly=false;
 function shownAll(){return baseShown().filter(t=>!selOnly||!excluded.has(t.id));}
