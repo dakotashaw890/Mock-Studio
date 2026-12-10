@@ -402,10 +402,10 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
       </div>
       <div class="card" data-grp="export">
         <h2>Shirt thumbnail</h2>
-        <p class="small muted" style="margin:0 0 10px">Your front design on a plain black tee, cropped tight from the collar to just below the graphic. One 2000 × 2000 image per click, always black, whatever colors are picked above. It isn't a model photo, so it doesn't add to export counts.</p>
+        <p class="small muted" style="margin:0 0 10px">Your front design on a model in a black tee, cropped from the chin to the waist so the graphic fills the frame. One 2000 × 2000 image per click, always black, whatever colors are picked above. It doesn't add to export counts.</p>
         <canvas id="th-prev" width="480" height="480" style="display:none;width:100%;max-width:300px;aspect-ratio:1;border-radius:8px;background:#1a1a1a;margin:0 0 10px"></canvas>
-        <p class="small muted" id="th-empty" style="margin:0 0 10px">No thumbnail shirt yet. Make one on your PC (only once), or upload a photo of a plain black tee shot straight on against a light background.</p>
-        <div class="row small" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="small" id="th-make" title="Runs one image job in ComfyUI on this PC">Make shirt on my PC</button><button class="small" id="th-up">Upload shirt photo</button><input type="file" id="th-file" accept="image/png,image/jpeg,image/webp" style="display:none"><span class="small muted" id="th-st"></span></div>
+        <p class="small muted" id="th-empty" style="margin:0 0 10px">No thumbnail model yet. Make one on your PC (only once), or upload a straight-on photo of a person in a plain black tee, head to hips in frame.</p>
+        <div class="row small" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><select id="th-sex" class="small" title="Who wears the thumbnail shirt"><option value="men">Man</option><option value="women">Woman</option></select><button class="small" id="th-make" title="Runs one image job in ComfyUI on this PC">Make model on my PC</button><button class="small" id="th-up">Upload photo</button><input type="file" id="th-file" accept="image/png,image/jpeg,image/webp" style="display:none"><span class="small muted" id="th-st"></span></div>
         <div id="th-ctl" style="display:none">
           <label class="row small" style="gap:4px">Print area size <input type="range" id="th-w" min="80" max="120" value="100" style="width:110px"> <span id="th-wv">100%</span></label>
           <label class="row small" style="gap:4px;margin-top:4px" title="Moves the print area (and your design) up or down on the shirt">Print area height <input type="range" id="th-dy" min="-8" max="8" value="0" style="width:110px"> <span id="th-dyv">0</span></label>
@@ -2782,8 +2782,7 @@ $('#btn-dl-all').onclick=async()=>{
    The tee is made once on the home PC (ComfyUI) or uploaded. Kept in this browser (its own small database) and on the account
    (models/<uid>/thumb/shirt.jpg), so the work laptop gets it too. No model photo is involved, so no export count. ---------- */
 const TH={img:null,fit:null,url:null,key:''};let thDB=null,thPT=null;
-const TH_PATH=()=>CS.uid+'/thumb/shirt.jpg';
-const TH_PROMPT='Professional e-commerce product photo of a plain black Bella+Canvas 3001 unisex crew neck t-shirt on an invisible ghost mannequin, seen straight from the front, perfectly centered and symmetrical. Hollow 3D shape with natural chest volume, the shirt hangs straight and untucked with the full hem visible. Short sleeves ending above the elbow, angled slightly down. Ribbed crew collar with a little of the inside back neck showing. Completely blank shirt: no print, no graphic, no logo, no text, no label. Soft natural folds and fine cotton jersey knit texture. The black fabric reads as deep charcoal black with visible folds and seams, not crushed to solid black. Soft even studio lighting, seamless plain light grey background, no shadow clutter, sharp focus, high detail.';
+const TH_PATH=()=>CS.uid+'/thumb/shirt.jpg'; // the file name stayed 'shirt' from the first version; it now holds the thumbnail model photo
 async function thDb(){if(!thDB)thDB=await openIDB('ms-thumb','img','k');return thDB;}
 async function thTx(mode,fn){const db=await thDb();if(!db)throw new Error('no db');return new Promise((res,rej)=>{const tx=db.transaction('img',mode),r=fn(tx.objectStore('img'));tx.oncomplete=()=>res(r&&r.result);tx.onerror=()=>rej(tx.error);});}
 function thAdj(){return {w:1,dy:0,z:1,...LS.get('thumbadj',{})};}
@@ -2798,57 +2797,63 @@ function thFit(img){const [w,h]=fitSize(img.naturalWidth,img.naturalHeight,600),
   const hem=longest(Math.round(bot-Hs*.04)),cx=hem?(hem[0]+hem[1])/2:w/2;
   const yb=Math.round(top+Hs*.6),body=runs(yb).find(r=>r[0]<=cx&&r[1]>=cx)||longest(yb),bw=body?body[1]-body[0]:0;
   if(!(bw>w*.18&&bw<w*.95))return fb;return {top:top/h,bot:bot/h,cx:cx/w,bw:bw/w,asp:w/h,auto:true};}
-/* chest print area: 14" wide on a ~21" body (unisex L), top at the collar bottom. Same 14" convention as men's front photos, so true-size placement matches */
-function thQuad(){const f=TH.fit,a=thAdj(),Hs=f.bot-f.top,aw=f.bw*14/21*a.w,top=f.top+Hs*(.13+a.dy/100),ah=aw*f.asp*1.2;
+/* a person: body detection gives the chest print area (same as straight model photos), the chin and the hips for the chin-to-waist frame */
+async function thFitPerson(img){try{const [w,h]=fitSize(img.naturalWidth,img.naturalHeight,900),r=await (await loadPose()).run(drawScaled(img,w,h)),lm=r&&r.poseLandmarks;if(!lm)return null;
+  const q=poseChestQuad(lm);if(!q)return null;const shy=(lm[11].y+lm[12].y)/2,hip=(lm[23].y+lm[24].y)/2,tor=hip-shy,span=Math.abs(lm[11].x-lm[12].x);
+  const my=lm[9]&&lm[10]?(lm[9].y+lm[10].y)/2:null,face=my!=null&&lm[0]&&Math.min(lm[9].visibility||0,lm[10].visibility||0)>.4;
+  const chin=face?Math.min(my+1.8*Math.max(0,my-lm[0].y),shy-tor*.06):shy-tor*.18;
+  return {kind:'person',quad:q,chin,hip,tor,span,cx:(lm[11].x+lm[12].x)/2,asp:w/h,auto:true};}catch(e){return null;}}
+async function thFitAny(img){return (await thFitPerson(img))||{kind:'shirt',...thFit(img)};}
+/* person: the detected chest area, scaled from its top centre and moved by the sliders. Plain shirt: 14" wide on a ~21" body, top at the collar */
+function thQuad(){const f=TH.fit,a=thAdj();
+  if(f.kind==='person'){const q=f.quad,cx=(q[0].x+q[1].x)/2,top=q[0].y+f.tor*a.dy/100;return q.map(p=>({x:cx+(p.x-cx)*a.w,y:top+(p.y-q[0].y)*a.w}));}
+  const Hs=f.bot-f.top,aw=f.bw*14/21*a.w,top=f.top+Hs*(.13+a.dy/100),ah=aw*f.asp*1.2;
   return [{x:f.cx-aw/2,y:top},{x:f.cx+aw/2,y:top},{x:f.cx+aw/2,y:top+ah},{x:f.cx-aw/2,y:top+ah}];}
 function thRender(max,outW){const f=TH.fit,a=thAdj(),pack=makePack(TH.img,max,null,true),W=pack.w,H=pack.h,q=thQuad();
-  const vt={id:'__thumb',vt:true,view:'front',quad:q,arc:0,group:'men',sex:'men',areaIn:14,sleeves:{},manual:{}};
+  const sx0=f.kind==='person'&&a.sex==='women'?'women':'men',vt={id:'__thumb',vt:true,view:'front',quad:q,arc:0,group:sx0,sex:sx0,areaIn:sx0==='women'?12:14,sleeves:{},manual:{}};
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),ks=slot;
   try{renderTo(pack,vt,x);}finally{bindSlot(ks);}
   // where the ink landed: compare with the blank shirt
   const o=x.getImageData(0,0,W,H).data,b=pack.data;let x0=1e9,y0=1e9,x1=-1,y1=-1;
   for(let y=0;y<H;y+=2)for(let i=0;i<W;i+=2){const k=(y*W+i)*4;if(Math.abs(o[k]-b[k])+Math.abs(o[k+1]-b[k+1])+Math.abs(o[k+2]-b[k+2])>24){if(i<x0)x0=i;if(i>x1)x1=i;if(y<y0)y0=y;if(y>y1)y1=y;}}
-  const Hs=(f.bot-f.top)*H,ab=Math.max(...q.map(p=>p.y))*H,aw=(q[1].x-q[0].x)*W,has=x1>x0;
-  const top=f.top*H-Hs*.02,bottom=(has?y1:q[0].y*H+aw*.9)+Hs*.05,inkW=has?x1-x0:aw;
-  let side=Math.max(bottom-top,inkW*1.25)/Math.max(.5,a.z);side=Math.min(side,W,H);
-  const cx=f.cx*W,cy=(top+bottom)/2,sx=Math.min(W-side,Math.max(0,cx-side/2)),sy=Math.min(H-side,Math.max(0,cy-side/2));
+  const Hs=((f.bot||f.hip)-(f.top||f.chin))*H,ab=Math.max(...q.map(p=>p.y))*H,aw=(q[1].x-q[0].x)*W,has=x1>x0;
+  const top=(f.top||f.chin)*H-Hs*.02,bottom=(has?y1:q[0].y*H+aw*.9)+Hs*.05,inkW=has?x1-x0:aw;
+  let side,cx,cy;
+  if(f.kind==='person'){const t2=f.chin*H,b2=f.hip*H;side=Math.max(b2-t2,f.span*W*1.3)/Math.max(.5,a.z);cx=f.cx*W;cy=(t2+b2)/2;} // chin to waist: the same frame for every design
+  else{side=Math.max(bottom-top,inkW*1.25)/Math.max(.5,a.z);cx=f.cx*W;cy=(top+bottom)/2;}
+  side=Math.min(side,W,H);const sx=Math.min(W-side,Math.max(0,cx-side/2)),sy=Math.min(H-side,Math.max(0,cy-side/2));
   const out=document.createElement('canvas');out.width=out.height=outW;const ox=out.getContext('2d');ox.imageSmoothingQuality='high';ox.drawImage(c,sx,sy,side,side,0,0,outW,outW);return out;}
 function thUI(){const has=!!TH.img;$('#th-prev').style.display=has?'block':'none';$('#th-empty').style.display=has?'none':'block';$('#th-ctl').style.display=has?'block':'none';
-  $('#th-make').textContent=has?'Make a new shirt':'Make shirt on my PC';$('#th-up').textContent=has?'Replace with upload':'Upload shirt photo';
+  $('#th-make').textContent=has?'Make a new model':'Make model on my PC';$('#th-up').textContent=has?'Replace with upload':'Upload photo';$('#th-sex').value=thAdj().sex||'men';
   const a=thAdj();$('#th-w').value=Math.round(a.w*100);$('#th-wv').textContent=Math.round(a.w*100)+'%';$('#th-dy').value=a.dy;$('#th-dyv').textContent=(a.dy>0?'+':'')+a.dy;$('#th-z').value=Math.round(a.z*100);$('#th-zv').textContent=Math.round(a.z*100)+'%';}
 function thPreview(force){if(!TH.img||!TH.fit)return;const cv=$('#th-prev');if(!force&&!cv.offsetParent)return;
   const d=designs.front,key=[d?d.ver:0,JSON.stringify(PL.front||{}),JSON.stringify(thAdj()),TS.on,JSON.stringify([WM.on,WM.pos,WM.size,WM.op,WM.tone,!!WM.img]),TH.url].join('|');if(!force&&key===TH.key)return;TH.key=key;
   try{const o=thRender(1000,cv.width);stamp(o);cv.getContext('2d').drawImage(o,0,0);}catch(e){}}
 function thPreviewSoon(){clearTimeout(thPT);thPT=setTimeout(()=>thPreview(false),500);}
-async function thSet(blob,save){const url=URL.createObjectURL(blob),img=await loadImage(url);if(TH.url)URL.revokeObjectURL(TH.url);TH.url=url;TH.img=img;TH.fit=thFit(img);TH.key='';
+async function thSet(blob,save){const url=URL.createObjectURL(blob),img=await loadImage(url);if(TH.url)URL.revokeObjectURL(TH.url);TH.url=url;TH.img=img;TH.fit=await thFitAny(img);TH.key='';
   if(save){try{await thTx('readwrite',st=>st.put({k:'shirt',blob}));}catch(e){}
     if(sb&&CS.uid){try{const up=await sb.storage.from('models').upload(TH_PATH(),blob,{upsert:true,contentType:'image/jpeg'});if(up.error)throw up.error;}catch(e){toast('Saved in this browser only. Couldn\'t sync the shirt to your account.',5000);}}
-    if(!TH.fit.auto)toast('Couldn\'t find the shirt edges, so it uses a centred guess. Use the sliders to line it up.',6000);}
+    if(TH.fit.kind!=='person')toast(TH.fit.auto?'No person found, so it\'s treated as a plain shirt photo.':'Couldn\'t find a person or the shirt edges, so it uses a centred guess. Use the sliders to line it up.',6000);}
   thUI();thPreview(true);}
 async function thLoad(){if(TH.img)return;try{let rec=null;try{rec=await thTx('readonly',st=>st.get('shirt'));}catch(e){}
   if(!rec&&sb&&CS.uid){const {data:b,error}=await sb.storage.from('models').download(TH_PATH());if(!error&&b){rec={k:'shirt',blob:b};try{await thTx('readwrite',st=>st.put(rec));}catch(e){}}}
   if(rec&&rec.blob)await thSet(rec.blob,false);}catch(e){}thUI();}
 setTimeout(thLoad,1500);setTimeout(thLoad,7000); // second try once the account has signed in
-function thGraph(seed){return {'1':{class_type:'UNETLoader',inputs:{unet_name:'z_image_turbo_bf16.safetensors',weight_dtype:'default'}},
-  '2':{class_type:'CLIPLoader',inputs:{clip_name:'qwen_3_4b.safetensors',type:'lumina2',device:'default'}},'3':{class_type:'VAELoader',inputs:{vae_name:'ae.safetensors'}},
-  '7':{class_type:'ModelSamplingAuraFlow',inputs:{model:['1',0],shift:3}},'8':{class_type:'CLIPTextEncode',inputs:{clip:['2',0],text:TH_PROMPT}},
-  '9':{class_type:'ConditioningZeroOut',inputs:{conditioning:['8',0]}},'10':{class_type:'EmptySD3LatentImage',inputs:{width:1280,height:1280,batch_size:1}},
-  '11':{class_type:'KSampler',inputs:{model:['7',0],positive:['8',0],negative:['9',0],latent_image:['10',0],seed,steps:8,cfg:1,sampler_name:'res_multistep',scheduler:'simple',denoise:1}},
-  '12':{class_type:'VAEDecode',inputs:{samples:['11',0],vae:['3',0]}},'13':{class_type:'SaveImage',inputs:{images:['12',0],filename_prefix:'mockup-studio/thumb'}}};} // plain model, no realism LoRA: that LoRA is trained on people snapshots
-$('#th-make').onclick=async()=>{const base=cfBase(),st=$('#th-st');
-  try{const r=await fetch(base+'/system_stats');if(!r.ok)throw 0;}catch(e){toast('Can\'t reach ComfyUI at '+base+'. This only works on the PC running ComfyUI. Upload a shirt photo instead.',7000);return;}
-  if(!await confirmDlg('Make a thumbnail shirt on your PC?','Runs one image job in ComfyUI (about 20–40 seconds, plus the upscaler if one is set). It replaces the current thumbnail shirt.','Make it'))return;
-  const btn=$('#th-make');btn.disabled=true;CF.stop=false;
-  try{st.textContent='Generating…';const r=await fetch(base+'/prompt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:thGraph(Math.floor(Math.random()*2**48)),client_id:'mockup-studio'})});
-    const j=await r.json();if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||'ComfyUI rejected the job.');let out=null;
-    for(let i=0;i<300;i++){await new Promise(z=>setTimeout(z,1500));const h=await (await fetch(base+'/history/'+j.prompt_id)).json(),e=h[j.prompt_id];
-      if(e&&e.status&&e.status.status_str==='error')throw new Error('ComfyUI hit an error. Check its window for details.');if(e&&e.outputs&&e.outputs['13']){out=e.outputs['13'].images[0];break;}}
-    if(!out)throw new Error('Timed out waiting for ComfyUI.');
-    let bl=await (await fetch(base+'/view?'+new URLSearchParams({filename:out.filename,subfolder:out.subfolder||'',type:out.type||'output'}))).blob();
+$('#th-make').onclick=async()=>{const base=cfBase(),st=$('#th-st'),g=$('#th-sex').value==='women'?'women':'men';
+  try{const r=await fetch(base+'/system_stats');if(!r.ok)throw 0;}catch(e){toast('Can\'t reach ComfyUI at '+base+'. This only works on the PC running ComfyUI. Upload a photo instead.',7000);return;}
+  if(!await confirmDlg('Make a thumbnail model on your PC?','Runs one image job in ComfyUI: a '+(g==='women'?'woman':'man')+' facing the camera in a plain black tee, arms relaxed at the sides, same look as your blank models (about 30–60 seconds with the upscaler). It replaces the current thumbnail model.','Make it'))return;
+  const ids=GEN_POSES.filter(id=>{const t=poseRef(id);return t&&t.group===g&&viewOf(t)==='front';});if(!ids.length){toast('No straight pose guide found for that gender.');return;}
+  const ref=poseRef(ids[Math.floor(Math.random()*ids.length)]),btn=$('#th-make');btn.disabled=true;CF.stop=false;
+  try{st.textContent='Generating…';
+    // arms '' = hanging relaxed at the sides, so nothing covers the chest; zoom 1 = the normal mid-thigh framing, so body detection sees head to hips
+    const o={scene:cfScene(g==='women'),arms:'',person:cfPerson(ref),seed:Math.floor(Math.random()*2**48),zoom:1,angle:'',_baseOnly:true};
+    const res=await cfOne(ref,.6,1,o);let bl=res.blob;
     st.textContent='Sharpening…';bl=await cfUpscale(bl);bl=await cfLift(bl);
-    const im=await loadImage(URL.createObjectURL(bl)),[w,h]=fitSize(im.naturalWidth,im.naturalHeight,2600);await thSet(await canvasBlob(drawScaled(im,w,h),'image/jpeg',.93),true);
-    st.textContent='';toast('Thumbnail shirt ready.');}
-  catch(e){st.textContent='';toast((e&&e.message)||'Couldn\'t make the shirt.',6000);}finally{btn.disabled=false;}};
+    const a=thAdj();a.sex=g;LS.set('thumbadj',a);
+    const im=await loadImage(URL.createObjectURL(bl)),[w,h]=fitSize(im.naturalWidth,im.naturalHeight,2600);st.textContent='Finding the chest…';await thSet(await canvasBlob(drawScaled(im,w,h),'image/jpeg',.93),true);
+    st.textContent='';toast(TH.fit.kind==='person'?'Thumbnail model ready.':'Made it, but couldn\'t find the body. Try Make a new model.',5000);}
+  catch(e){st.textContent='';toast((e&&e.message)||'Couldn\'t make the model.',6000);}finally{btn.disabled=false;}};
+$('#th-sex').onchange=e=>{const a=thAdj();a.sex=e.target.value;LS.set('thumbadj',a);TH.key='';thPreviewSoon();};
 $('#th-up').onclick=()=>$('#th-file').click();
 $('#th-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const im=await fileToImage(f),[w,h]=fitSize(im.naturalWidth,im.naturalHeight,2600);await thSet(await canvasBlob(drawScaled(im,w,h),'image/jpeg',.93),true);toast('Thumbnail shirt saved.');}catch(err){toast('Couldn\'t read that file.');}};
 for(const [id,k,sc] of [['th-w','w',100],['th-dy','dy',1],['th-z','z',100]])$('#'+id).oninput=e=>{const a=thAdj();a[k]=+e.target.value/sc;LS.set('thumbadj',a);thUI();thPreviewSoon();};
