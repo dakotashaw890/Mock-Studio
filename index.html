@@ -390,7 +390,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
         <div class="ctl"><div class="lab">Shirt colors <span class="small muted" id="xc-count"></span></div>
           <div class="row" id="xc-box" style="gap:6px;flex-wrap:wrap"></div>
           <div class="row small" style="gap:8px;margin-top:6px"><span class="muted">Quick pick:</span><button class="small" id="xc-listing">Listing colors</button><button class="small" id="xc-ai">All with AI photos</button><button class="small" id="xc-cur">Current color only</button></div>
-          <p class="small muted" style="margin:6px 0 0">Each photo is exported once per color. ✓ = real AI color photos exist for the selected photos; others use the quick preview coloring.</p></div>
+          <p class="small muted" style="margin:6px 0 0">Each photo is exported once per color. A photo with no AI photo in a color is skipped for that color.</p></div>
         <div class="sec">Download</div>
         <div class="row" style="gap:6px">
           <button class="primary big" id="btn-dl">Download this photo</button>
@@ -424,6 +424,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
         <div id="wm-ctl" style="display:none">
           <div class="ctl"><label class="row small" style="font-weight:600"><input type="checkbox" id="wm-on" checked> Stamp exports</label></div>
           <div class="ctl"><div class="lab">Corner</div><select id="wm-pos"><option value="br">Bottom right</option><option value="bl">Bottom left</option><option value="tr">Top right</option><option value="tl">Top left</option></select></div>
+          <div class="ctl"><div class="lab">Logo color</div><select id="wm-tone"><option value="auto">Auto: light on dark, dark on light</option><option value="light">Always light (white)</option><option value="dark">Always dark</option><option value="orig">Original colors</option></select></div>
           <div class="ctl"><div class="lab">Size <span id="v-wms"></span></div><input type="range" id="wm-size" min="5" max="40" value="16"></div>
           <div class="ctl"><div class="lab">Opacity <span id="v-wmo"></span></div><input type="range" id="wm-op" min="20" max="100" value="85"></div>
           <button id="wm-clear" class="small danger">Remove logo</button>
@@ -1698,7 +1699,7 @@ async function renderView(){try{undoUI();}catch(e){}
   slotPhoto=t.id;
   if(shirtHex()&&!Z.hi)pack=await viewPack(t);
   REC_BOX=true;LASTBOX={};try{renderTo(pack,t,vctx,editMode?{slot:editSlot,quad:editQuad,turn:CHEST(editSlot)?null:editTurn}:null);}finally{REC_BOX=false;}
-  if(!editMode){stamp(vctx.canvas);drawLogoHandles(vctx);drawBrush(vctx);drawCrop(vctx);}
+  if(!editMode){stampIn(vctx.canvas,expRect(t,$('#out-size').value,vctx.canvas.width,vctx.canvas.height));drawLogoHandles(vctx);drawBrush(vctx);drawCrop(vctx);}
   if(editMode)drawHandles(editQuad,pack);
   {const ss=$('#t-sex');if(ss){fillSexSel(ss,t);ss.onchange=()=>setSexOv(t,ss.value).then(()=>sexChanged(t)).catch(()=>toast('Couldn\'t save that.'));}}
   {const ds=$('#t-dir');if(ds){fillDirSel(ds,t);ds.onchange=()=>setDirOv(t,ds.value).then(()=>dirChanged(t)).catch(()=>toast('Couldn\'t save that.'));}}
@@ -2673,14 +2674,17 @@ function cropRect(t,w,h,A){let cw,ch;if(w/h>A){ch=h;cw=h*A;}else{cw=w;ch=w/A;}co
   let cx,cy;if(c&&c.cx!=null){cx=c.cx*w;cy=c.cy*h;}else{cx=t.quad.reduce((a,p)=>a+p.x,0)/4*w;const qc=t.quad.reduce((a,p)=>a+p.y,0)/4*h;cy=qc-ch*.45+ch/2;}
   const sx=Math.min(w-cw,Math.max(0,cx-cw/2)),sy=Math.min(h-ch,Math.max(0,cy-ch/2));return {sx,sy,cw,ch};}
 function cropAspect(key,w,h){if(key==='closeup'||key==='sleeveclose')return null;const sz=SIZES[key];return sz?sz[0]/sz[1]:w/h;}
+/* the part of a W x H render that an export size keeps: the preview uses it to place the brand stamp where it lands on the export */
+function expRect(t,key,W,H){if(key==='closeup'||key==='sleeveclose'){const sq=key==='sleeveclose'&&t.sleeves&&t.sleeves[t._facing||t.facing]&&t.sleeves[t._facing||t.facing].quad;const q=(sq||t.quad).map(p=>[p.x*W,p.y*H]);const xs=q.map(p=>p[0]),ys=q.map(p=>p[1]);
+    const bw=Math.max(...xs)-Math.min(...xs),bh=Math.max(...ys)-Math.min(...ys),side=Math.min(W,H,Math.max(bw,bh)*(key==='sleeveclose'?3:1.7));
+    const cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;return {sx:Math.min(W-side,Math.max(0,cx-side/2)),sy:Math.min(H-side,Math.max(0,cy-side/2)),cw:side,ch:side};}
+  const sz=SIZES[key];if(!sz){const c0=cropOf(t);if(!(c0&&c0.z>1)&&cropDefZ()<=1&&!(c0&&c0.cx!=null))return {sx:0,sy:0,cw:W,ch:H};return cropRect(t,W,H,W/H);}
+  return cropRect(t,W,H,sz[0]/sz[1]);}
 async function renderCanvas(t,sizeKey){
   await ensureFit(t);const ss=await shirtSrc(t);const img=ss.img;const pack=makePack(img,2400,ss.rc,true);
   const c=document.createElement('canvas');c.width=pack.w;c.height=pack.h;renderTo(pack,t,c.getContext('2d'));
   const key=sizeKey||$('#out-size').value;
-  if(key==='closeup'||key==='sleeveclose'){const sq=key==='sleeveclose'&&t.sleeves&&t.sleeves[t._facing||t.facing]&&t.sleeves[t._facing||t.facing].quad;const q=(sq||t.quad).map(p=>[p.x*pack.w,p.y*pack.h]);const xs=q.map(p=>p[0]),ys=q.map(p=>p[1]);
-    const bw=Math.max(...xs)-Math.min(...xs),bh=Math.max(...ys)-Math.min(...ys),side=Math.min(pack.w,pack.h,Math.max(bw,bh)*(key==="sleeveclose"?3:1.7));
-    const cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;
-    const sx=Math.min(pack.w-side,Math.max(0,cx-side/2)),sy=Math.min(pack.h-side,Math.max(0,cy-side/2));
+  if(key==='closeup'||key==='sleeveclose'){const {sx,sy,cw:side}=expRect(t,key,pack.w,pack.h);
     const W=Math.round(Math.min(2000,Math.max(1200,side*1.5)));const o=document.createElement('canvas');o.width=W;o.height=W;const x=o.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,sx,sy,side,side,0,0,W,W);stamp(o);return o;}
   const sz=SIZES[key],w=pack.w,h=pack.h;
   if(!sz){const c0=cropOf(t);if(!(c0&&c0.z>1)&&cropDefZ()<=1&&!(c0&&c0.cx!=null)){stamp(c);return c;}
@@ -2690,20 +2694,31 @@ async function renderCanvas(t,sizeKey){
   stamp(o);return o;
 }
 /* ---------- brand stamp ---------- */
-const WM={img:null,...LS.get('wm',{on:true,pos:'br',size:.16,op:.85})};
-function stamp(c){
-  if(!WM.img||!WM.on)return;const x=c.getContext('2d');const w=c.width*WM.size,h=w*WM.img.height/WM.img.width,m=c.width*.035;
-  const px=WM.pos[1]==='r'?c.width-w-m:m, py=WM.pos[0]==='b'?c.height-h-m:m;
-  x.save();x.globalAlpha=WM.op;x.drawImage(WM.img,px,py,w,h);x.restore();
+const WM={img:null,on:true,pos:'br',size:.16,op:.85,tone:'auto',...LS.get('wm',{})};
+function stamp(c){stampIn(c,{sx:0,sy:0,cw:c.width,ch:c.height});}
+/* r: the export frame inside c. Size and margin follow the frame's width, so the preview shows the stamp where and how big it lands on the export */
+function stampIn(c,r){
+  if(!WM.img||!WM.on)return;const x=c.getContext('2d');const w=r.cw*WM.size,h=w*WM.img.height/WM.img.width,m=r.cw*.035;
+  const px=r.sx+(WM.pos[1]==='r'?r.cw-w-m:m), py=r.sy+(WM.pos[0]==='b'?r.ch-h-m:m);
+  const im=wmPick(x,px,py,w,h);x.save();x.globalAlpha=WM.op;x.drawImage(im,px,py,w,h);x.restore();
 }
-function wmSave(){LS.set('wm',{on:WM.on,pos:WM.pos,size:WM.size,op:WM.op});}
+/* light / dark versions of the logo: its shape filled with white or near-black (transparency kept) */
+const WMT={};
+function wmTint(tone){const k=WMT[tone];if(k&&k.src===WM.img)return k.c;const im=WM.img,c=document.createElement('canvas');c.width=im.naturalWidth||im.width;c.height=im.naturalHeight||im.height;
+  const x=c.getContext('2d');x.drawImage(im,0,0);x.globalCompositeOperation='source-in';x.fillStyle=tone==='light'?'#ffffff':'#141414';x.fillRect(0,0,c.width,c.height);WMT[tone]={src:WM.img,c};return c;}
+// auto: average brightness of what's under the logo decides light or dark
+function wmPick(x,px,py,w,h){const t=WM.tone||'auto';if(t==='orig')return WM.img;if(t!=='auto')return wmTint(t);
+  try{const X=Math.max(0,Math.floor(px)),Y=Math.max(0,Math.floor(py)),W2=Math.max(1,Math.min(x.canvas.width-X,Math.round(w))),H2=Math.max(1,Math.min(x.canvas.height-Y,Math.round(h)));
+    const d=x.getImageData(X,Y,W2,H2).data;let s=0,n=0;for(let i=0;i<d.length;i+=16){s+=d[i]*.3+d[i+1]*.59+d[i+2]*.11;n++;}return wmTint(n&&s/n<128?'light':'dark');}catch(e){return WM.img;}}
+function wmSave(){LS.set('wm',{on:WM.on,pos:WM.pos,size:WM.size,op:WM.op,tone:WM.tone});}
 function wmUI(){$('#wm-ctl').style.display=WM.img?'block':'none';$('#wm-label').textContent=WM.img?'Replace logo':'Upload logo';
-  $('#wm-on').checked=WM.on;$('#wm-pos').value=WM.pos;$('#wm-size').value=Math.round(WM.size*100);$('#wm-op').value=Math.round(WM.op*100);
+  $('#wm-on').checked=WM.on;$('#wm-pos').value=WM.pos;$('#wm-tone').value=WM.tone||'auto';$('#wm-size').value=Math.round(WM.size*100);$('#wm-op').value=Math.round(WM.op*100);
   $('#v-wms').textContent=Math.round(WM.size*100)+'%';$('#v-wmo').textContent=Math.round(WM.op*100)+'%';}
 (async()=>{const d=LS.get('wmimg',null);if(d){try{WM.img=await loadImage(d);}catch(e){}}wmUI();})();
 $('#wm-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const im=await fileToImage(f);const [w,h]=fitSize(im.naturalWidth,im.naturalHeight,700);const c=drawScaled(im,w,h);const url=c.toDataURL('image/png');WM.img=await loadImage(url);LS.set('wmimg',url);wmUI();toast('Logo added to exports.');}catch(err){toast('Couldn\'t read that file.');}e.target.value='';};
 $('#wm-on').onchange=e=>{WM.on=e.target.checked;wmSave();scheduleRender();};
 $('#wm-pos').onchange=e=>{WM.pos=e.target.value;wmSave();scheduleRender();};
+$('#wm-tone').onchange=e=>{WM.tone=e.target.value;wmSave();scheduleRender();};
 $('#wm-size').oninput=e=>{WM.size=+e.target.value/100;wmSave();wmUI();scheduleRender();};
 $('#wm-op').oninput=e=>{WM.op=+e.target.value/100;wmSave();wmUI();scheduleRender();};
 $('#wm-clear').onclick=()=>{WM.img=null;LS.set('wmimg',null);wmUI();scheduleRender();};
@@ -2805,8 +2820,8 @@ function thUI(){const has=!!TH.img;$('#th-prev').style.display=has?'block':'none
   $('#th-make').textContent=has?'Make a new shirt':'Make shirt on my PC';$('#th-up').textContent=has?'Replace with upload':'Upload shirt photo';
   const a=thAdj();$('#th-w').value=Math.round(a.w*100);$('#th-wv').textContent=Math.round(a.w*100)+'%';$('#th-dy').value=a.dy;$('#th-dyv').textContent=(a.dy>0?'+':'')+a.dy;$('#th-z').value=Math.round(a.z*100);$('#th-zv').textContent=Math.round(a.z*100)+'%';}
 function thPreview(force){if(!TH.img||!TH.fit)return;const cv=$('#th-prev');if(!force&&!cv.offsetParent)return;
-  const d=designs.front,key=[d?d.ver:0,JSON.stringify(PL.front||{}),JSON.stringify(thAdj()),TS.on,WM.on,TH.url].join('|');if(!force&&key===TH.key)return;TH.key=key;
-  try{const o=thRender(1000,cv.width);cv.getContext('2d').drawImage(o,0,0);}catch(e){}}
+  const d=designs.front,key=[d?d.ver:0,JSON.stringify(PL.front||{}),JSON.stringify(thAdj()),TS.on,JSON.stringify([WM.on,WM.pos,WM.size,WM.op,WM.tone,!!WM.img]),TH.url].join('|');if(!force&&key===TH.key)return;TH.key=key;
+  try{const o=thRender(1000,cv.width);stamp(o);cv.getContext('2d').drawImage(o,0,0);}catch(e){}}
 function thPreviewSoon(){clearTimeout(thPT);thPT=setTimeout(()=>thPreview(false),500);}
 async function thSet(blob,save){const url=URL.createObjectURL(blob),img=await loadImage(url);if(TH.url)URL.revokeObjectURL(TH.url);TH.url=url;TH.img=img;TH.fit=thFit(img);TH.key='';
   if(save){try{await thTx('readwrite',st=>st.put({k:'shirt',blob}));}catch(e){}
@@ -3359,7 +3374,7 @@ function colRestoreCheck(){const saved=LS.get('colq',[]);const jobs=saved.filter
 function colUI(){colSave();if($('#cov')&&$('#cov').style.display==='flex')covSoon();const el=$('#shirt-gen');if(!el)return;setTimeout(()=>{const m=$('#cf-colq');if(m){m.textContent=el.textContent;m.parentNode.style.display=el.textContent?'':'none';}},0);const left=CQ.list.length+(CQ.cur?1:0);$('#shirt-stop').style.display=left?'':'none';
   el.textContent=left?`Making AI colors in ComfyUI: ${left} left (about ${Math.max(1,Math.round(left*.55))} min)…`
     :CQ.halted?`Shirt colors stopped (${CQ.halted})`+(CQ.dropped?`; ${CQ.dropped} not made. Use “Make AI colors for this model” to finish one later.`:'.')
-    :CQ.paused?'ComfyUI isn\'t reachable from this computer, so colors show the quick preview.'
+    :CQ.paused?'ComfyUI isn\'t reachable from this computer, so new AI colors can\'t be made here.'
     :(CQ.done||CQ.fail)?`${CQ.done} AI color photo${CQ.done===1?'':'s'} made`+(CQ.fail?`, ${CQ.fail} ${CQ.fail===1?'was':'were'} skipped (${CQ.err})`:'')+'.':'';}
 /* the button opens a picker: you choose the colors; nothing is sent until "Make colors" */
 function pickTargets(){return $('#shirt-pick').dataset.mode==='all'?templates.filter(x=>x&&!x.scene):(curT()?setMates(curT()).filter(x=>x&&!x.scene):[]);}
