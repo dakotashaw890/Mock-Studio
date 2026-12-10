@@ -394,7 +394,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
         <div class="sec">Download</div>
         <div class="row" style="gap:6px">
           <button class="primary big" id="btn-dl">Download this photo</button>
-          <button class="big" id="btn-dl-all" title="Every ticked photo, in every chosen color, in one zip (all in a mockups folder)">Download selected (.zip)</button>
+          <button class="big" id="btn-dl-all" title="Every ticked photo, in every chosen color, in one zip (all in a mockups folder), plus the shirt thumbnail for the Man or Woman slot picked below">Download selected (.zip)</button>
         </div>
         <div class="row" style="gap:6px;margin-top:6px">
           <button class="small" id="btn-dl-blank" title="The model photo itself, with no design on it">Blank photo, no design</button>
@@ -2779,6 +2779,9 @@ $('#btn-dl-all').onclick=async()=>{
   try{const zip=new JSZip();let n=0;
     const cols=xcList(),tot=cols.reduce((a,h)=>a+list.filter(t=>aiIn(t,h)).length,0);
     for(const hex of cols)await withColor(hex,async()=>{const dir='mockups/';for(const t of list.filter(t=>aiIn(t,hex))){$('#busy').textContent='Rendering '+(++n)+' of '+tot+'…';const b=await renderFull(t);zip.file(zipName(zip,dir+outName(t)+sizeTag()+'.jpg'),b);await new Promise(r=>setTimeout(r,0));}});
+    // the shirt thumbnail for the picked slot (Man or Woman), once, black, in the same folder. Skipped if that slot has no photo or there's no front design
+    {const ts=thCur();if(TH[ts].img&&designs.front){try{$('#busy').textContent='Rendering thumbnail…';const bn=baseName(),title=CUR_TITLE||(looksRandom(bn)?'Mockup':bn);
+      zip.file(zipName(zip,'mockups/'+fitName(title,['Thumbnail',TH_LBL[ts],'Black'])+'.jpg'),await canvasBlob(thCrop(thCompose(ts,2600),thAdj(ts),2000),'image/jpeg',.92));}catch(e){toast('Mockups saved, but the thumbnail couldn\'t be added.',5000);}}}
     $('#busy').textContent='Zipping…';const z=await zip.generateAsync({type:'blob'});
     await saveFile(safeName(baseName())+'-mockups.zip',z);await expBump(expTake());
   }catch(e){toast('Export failed.');}finally{EXPC=null;$('#busy').textContent='Rendering…';busy(false);}
