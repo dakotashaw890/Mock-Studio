@@ -2381,7 +2381,7 @@ function randomPerson(woman){const age=pick(woman?VARY.age:VARY.ageM),eth=woman&
   const eyes=blondeW?pick(VARY.eyesBlonde):eth==='white'?pick(VARY.eyesLight):(/mixed|Latino/.test(eth)&&Math.random()<.25?'hazel':pick(VARY.eyesDark));
   // dreadlocks and braids only come up for Black models
   const hair=pick((woman?VARY.hairW:VARY.hairM).filter(h=>eth==='Black'||!/dreadlock|braid|locs/.test(h))).replace('{c}',c);
-  if(woman){const r=Math.random(),tat=r<.2?'a full black-and-grey floral tattoo sleeve on her right arm only':r<.45?'a small fine-line tattoo on her right forearm only, '+pick(VARY.tatW):'';
+  if(woman){const r=Math.random(),tat=r<.2?'a full black-and-grey floral tattoo sleeve on her right arm only, '+TAT_ART+', detailed roses, peonies and leaves':r<.45?'a small fine-line tattoo on her right forearm only, '+TAT_ART+', '+pick(VARY.tatW):'';
     const acc=Math.random()<.6?pick(['stacked leather and beaded bracelets on one wrist','a black sport watch','a few thin bracelets and small hoop earrings','a turquoise and silver bracelet']):'small stud earrings';
     return `beautiful ${eth==='Latino'?'Latina':eth} woman in her ${age}
 BODY: ${pick(VARY.bodyW)}
@@ -2397,9 +2397,11 @@ HAIR: ${hair}, ${pick(VARY.faceM).replace(/^with /,'')}
 FACE: ${pick(VARY.lookM)}, ${eyes} eyes
 SKIN: weathered real skin with visible pores, natural texture and small imperfections, not airbrushed
 EXPRESSION: ${pick(VARY.exprM)}${x?'\nEXTRAS: '+x.replace(/^, /,''):''}`;}
+/* scribbly AI tattoos: describe the ink as finished work by a skilled artist, with each image clearly readable */
+const TAT_ART='professional tattoo work by a skilled artist with crisp clean linework and smooth realistic shading, every image clearly recognizable, no random lines, scribbles or smudged ink';
 function menExtras(){const x=[];if(Math.random()<.35)x.push('wearing '+pick(VARY.capM));if(Math.random()<.2)x.push('wearing dark wraparound sunglasses');
   /* more ink, still on the right arm only: the left sleeve is a print area */
-  if(Math.random()<.75)x.push((Math.random()<.5?'a full black-and-grey tattoo sleeve covering his right arm from the wrist up under the shirt sleeve':'a detailed black-and-grey tattoo sleeve on his right forearm')+' (the left arm has no tattoos), showing '+pick(VARY.tatM));if(Math.random()<.4)x.push('a black rugged tactical wristwatch');return x.length?', '+x.join(', '):'';}
+  if(Math.random()<.75)x.push((Math.random()<.5?'a full black-and-grey tattoo sleeve covering his right arm from the wrist up under the shirt sleeve':'a detailed black-and-grey tattoo sleeve on his right forearm')+' (the left arm has no tattoos), '+TAT_ART+', showing '+pick(VARY.tatM));if(Math.random()<.4)x.push('a black rugged tactical wristwatch');return x.length?', '+x.join(', '):'';}
 const COOL=['range','range','lake','lake','fishing','truck','truck','cabin','mountain','desert','bbq','hunting','ranch','outdoor']; /* open-air only: roofs and indoor scenes darken the shirt */
 const COOL_W=['ranchsunset','tailgate','barn','flagwall','bbqlights','ranch','lake','truck']; /* open-air only: roofs and indoor scenes darken the shirt */
 function cfScene(woman){if(woman&&$('#cf-bg').value!=='same')return COOL_W[Math.floor(Math.random()*COOL_W.length)];const v=$('#cf-bg').value;if(v==='same')return $('#g-setting').value;const ks=COOL.concat(v==='any'?['studio']:[]);return ks[Math.floor(Math.random()*ks.length)];}
