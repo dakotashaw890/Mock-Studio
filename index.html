@@ -2841,12 +2841,13 @@ async function thLoad(){if(TH.img)return;try{let rec=null;try{rec=await thTx('re
 setTimeout(thLoad,1500);setTimeout(thLoad,7000); // second try once the account has signed in
 $('#th-make').onclick=async()=>{const base=cfBase(),st=$('#th-st'),g=$('#th-sex').value==='women'?'women':'men';
   try{const r=await fetch(base+'/system_stats');if(!r.ok)throw 0;}catch(e){toast('Can\'t reach ComfyUI at '+base+'. This only works on the PC running ComfyUI. Upload a photo instead.',7000);return;}
-  if(!await confirmDlg('Make a thumbnail model on your PC?','Runs one image job in ComfyUI: a '+(g==='women'?'woman':'man')+' facing the camera in a plain black tee, arms relaxed at the sides, same look as your blank models (about 30–60 seconds with the upscaler). It replaces the current thumbnail model.','Make it'))return;
+  if(!await confirmDlg('Make a thumbnail model on your PC?','Runs one image job in ComfyUI: a '+(g==='women'?'woman':'man')+' facing the camera in a plain black tee, arms relaxed at the sides, soft studio light on a plain grey backdrop, same look as your blank models (about 30–60 seconds with the upscaler). It replaces the current thumbnail model.','Make it'))return;
   const ids=GEN_POSES.filter(id=>{const t=poseRef(id);return t&&t.group===g&&viewOf(t)==='front';});if(!ids.length){toast('No straight pose guide found for that gender.');return;}
   const ref=poseRef(ids[Math.floor(Math.random()*ids.length)]),btn=$('#th-make');btn.disabled=true;CF.stop=false;
   try{st.textContent='Generating…';
     // arms '' = hanging relaxed at the sides, so nothing covers the chest; zoom 1 = the normal mid-thigh framing, so body detection sees head to hips
-    const o={scene:cfScene(g==='women'),arms:'',person:cfPerson(ref),seed:Math.floor(Math.random()*2**48),zoom:1,angle:'',_baseOnly:true};
+    // studio scene: soft even front light on a plain grey backdrop. The outdoor scenes all ask for warm late-afternoon sun, which tinted the black shirt orange
+    const o={scene:'studio',arms:'',person:cfPerson(ref),seed:Math.floor(Math.random()*2**48),zoom:1,angle:'',_baseOnly:true};
     const res=await cfOne(ref,.6,1,o);let bl=res.blob;
     st.textContent='Sharpening…';bl=await cfUpscale(bl);bl=await cfLift(bl);
     const a=thAdj();a.sex=g;LS.set('thumbadj',a);
