@@ -2839,16 +2839,35 @@ async function thLoad(){if(TH.img)return;try{let rec=null;try{rec=await thTx('re
   if(!rec&&sb&&CS.uid){const {data:b,error}=await sb.storage.from('models').download(TH_PATH());if(!error&&b){rec={k:'shirt',blob:b};try{await thTx('readwrite',st=>st.put(rec));}catch(e){}}}
   if(rec&&rec.blob)await thSet(rec.blob,false);}catch(e){}thUI();}
 setTimeout(thLoad,1500);setTimeout(thLoad,7000); // second try once the account has signed in
+/* thumbnail model: its own pose wording. The pose guides stop at the hips, so the legs come from the text alone, and the generator's
+   "weight on one leg" stance made lifted knees and leaning. Here: square to the camera, both feet planted, framed from mid-thigh.
+   Body detection re-rolls (up to 3 tries) a shot whose shoulders or hips are turned or tilted, and keeps the squarest. */
+async function thGen(ref,g,st){const base=cfBase(),woman=g==='women',her=woman?'her':'his';
+  const pose=`standing straight and square to the camera, chest and hips facing the lens head-on, shoulders level, standing tall with both feet planted flat on the floor about shoulder-width apart, weight evenly on both legs, both legs straight, knees straight, both arms hanging straight down relaxed at ${her} sides with the hands open, a calm neutral stance, nothing covering the front of the shirt`;
+  let text=cfText(ref,null,'studio','','').replace(/^POSE: .*$/m,'POSE: '+pose).replace(/framed from [a-z -]+ to just above the head with space above the head/,'framed from mid-thigh to just above the head').replace('candid lifestyle photo','clean catalog photo');
+  const pb=await (await fetch('vendor/poses/'+ref.id+'.png')).blob(),fd=new FormData();fd.append('image',new File([pb],'ms-pose-'+ref.id+'.png',{type:'image/png'}));fd.append('overwrite','true');
+  const up=await fetch(base+'/upload/image',{method:'POST',body:fd});if(!up.ok)throw new Error('ComfyUI refused the pose image.');const u=await up.json(),img=u.subfolder?u.subfolder+'/'+u.name:u.name;
+  let best=null;
+  for(let k=0;k<3&&!CF.stop;k++){st.textContent='Generating'+(k?' (try '+(k+1)+' of 3, last one wasn\'t square)':'')+'…';
+    const r=await fetch(base+'/prompt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:cfPrompt(text,img,Math.floor(Math.random()*2**48),.6),client_id:'mockup-studio'})});
+    const j=await r.json();if(!r.ok||j.error)throw new Error((j.error&&j.error.message)||'ComfyUI rejected the job.');let out=null;
+    for(let i=0;i<300&&!CF.stop;i++){await new Promise(z=>setTimeout(z,1500));const h=await (await fetch(base+'/history/'+j.prompt_id)).json(),e=h[j.prompt_id];
+      if(e&&e.status&&e.status.status_str==='error')throw new Error('ComfyUI hit an error. Check its window for details.');if(e&&e.outputs&&e.outputs['13']){out=e.outputs['13'].images[0];break;}}
+    if(!out)throw new Error(CF.stop?'Stopped.':'Timed out waiting for ComfyUI.');
+    const bl=await (await fetch(base+'/view?'+new URLSearchParams({filename:out.filename,subfolder:out.subfolder||'',type:out.type||'output'}))).blob();
+    // squareness: shoulder and hip depth difference (turn) plus their tilt; lower is better
+    let score=9;try{const im=await loadImage(URL.createObjectURL(bl)),[w,h]=fitSize(im.naturalWidth,im.naturalHeight,640),pr=await (await loadPose()).run(drawScaled(im,w,h)),lm=pr&&pr.poseLandmarks;
+      if(lm&&poseChestQuad(lm)){const sp=Math.abs(lm[11].x-lm[12].x)||1;score=Math.abs((lm[11].z||0)-(lm[12].z||0))+Math.abs((lm[23].z||0)-(lm[24].z||0))+Math.abs(lm[11].y-lm[12].y)/sp*2+Math.abs(lm[23].y-lm[24].y)/sp*2;}}catch(e){}
+    if(!best||score<best.score)best={score,bl};if(score<.25)break;}
+  if(!best)throw new Error('Stopped.');return best.bl;}
 $('#th-make').onclick=async()=>{const base=cfBase(),st=$('#th-st'),g=$('#th-sex').value==='women'?'women':'men';
   try{const r=await fetch(base+'/system_stats');if(!r.ok)throw 0;}catch(e){toast('Can\'t reach ComfyUI at '+base+'. This only works on the PC running ComfyUI. Upload a photo instead.',7000);return;}
-  if(!await confirmDlg('Make a thumbnail model on your PC?','Runs one image job in ComfyUI: a '+(g==='women'?'woman':'man')+' facing the camera in a plain black tee, arms relaxed at the sides, soft studio light on a plain grey backdrop, same look as your blank models (about 30–60 seconds with the upscaler). It replaces the current thumbnail model.','Make it'))return;
-  const ids=GEN_POSES.filter(id=>{const t=poseRef(id);return t&&t.group===g&&viewOf(t)==='front';});if(!ids.length){toast('No straight pose guide found for that gender.');return;}
+  if(!await confirmDlg('Make a thumbnail model on your PC?','Runs one image job in ComfyUI: a '+(g==='women'?'woman':'man')+' facing the camera in a plain black tee, standing square to the camera with arms straight down and weight on both feet, soft studio light on a plain grey backdrop, same look as your blank models (about 30–60 seconds with the upscaler). It replaces the current thumbnail model.','Make it'))return;
+  const ids=(g==='women'?['f07','f04']:['m03','m01']).filter(id=>{const t=poseRef(id);return t&&viewOf(t)==='front';}).slice(0,1); // the most square, arms-down guide for eachif(!ids.length){toast('No straight pose guide found for that gender.');return;}
   const ref=poseRef(ids[Math.floor(Math.random()*ids.length)]),btn=$('#th-make');btn.disabled=true;CF.stop=false;
   try{st.textContent='Generating…';
     // arms '' = hanging relaxed at the sides, so nothing covers the chest; zoom 1 = the normal mid-thigh framing, so body detection sees head to hips
-    // studio scene: soft even front light on a plain grey backdrop. The outdoor scenes all ask for warm late-afternoon sun, which tinted the black shirt orange
-    const o={scene:'studio',arms:'',person:cfPerson(ref),seed:Math.floor(Math.random()*2**48),zoom:1,angle:'',_baseOnly:true};
-    const res=await cfOne(ref,.6,1,o);let bl=res.blob;
+    let bl=await thGen(ref,g,st);
     st.textContent='Sharpening…';bl=await cfUpscale(bl);bl=await cfLift(bl);
     const a=thAdj();a.sex=g;LS.set('thumbadj',a);
     const im=await loadImage(URL.createObjectURL(bl)),[w,h]=fitSize(im.naturalWidth,im.naturalHeight,2600);st.textContent='Finding the chest…';await thSet(await canvasBlob(drawScaled(im,w,h),'image/jpeg',.93),true);
