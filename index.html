@@ -2844,7 +2844,8 @@ setTimeout(thLoad,1500);setTimeout(thLoad,7000); // second try once the account 
    Body detection re-rolls (up to 3 tries) a shot whose shoulders or hips are turned or tilted, and keeps the squarest. */
 async function thGen(ref,g,st){const base=cfBase(),woman=g==='women',her=woman?'her':'his';
   const pose=`standing straight and square to the camera, chest and hips facing the lens head-on, shoulders level, standing tall with both feet planted flat on the floor about shoulder-width apart, weight evenly on both legs, both legs straight, knees straight, both arms hanging straight down relaxed at ${her} sides with the hands open, a calm neutral stance, nothing covering the front of the shirt`;
-  let text=cfText(ref,null,'studio','','').replace(/^POSE: .*$/m,'POSE: '+pose).replace(/framed from [a-z -]+ to just above the head with space above the head/,'framed from mid-thigh to just above the head').replace('candid lifestyle photo','clean catalog photo');
+  let person=randomPerson(woman);for(let k=0;k<60&&!/^\S+ white (man|woman)\b/.test(person);k++)person=randomPerson(woman); // thumbnail model is always white; the rest (hair, eyes, beard, tattoos) still varies
+  let text=cfText(ref,person,'studio','','').replace(/^POSE: .*$/m,'POSE: '+pose).replace(/framed from [a-z -]+ to just above the head with space above the head/,'framed from mid-thigh to just above the head').replace('candid lifestyle photo','clean catalog photo');
   const pb=await (await fetch('vendor/poses/'+ref.id+'.png')).blob(),fd=new FormData();fd.append('image',new File([pb],'ms-pose-'+ref.id+'.png',{type:'image/png'}));fd.append('overwrite','true');
   const up=await fetch(base+'/upload/image',{method:'POST',body:fd});if(!up.ok)throw new Error('ComfyUI refused the pose image.');const u=await up.json(),img=u.subfolder?u.subfolder+'/'+u.name:u.name;
   let best=null;
