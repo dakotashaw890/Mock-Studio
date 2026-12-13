@@ -1043,8 +1043,13 @@ async function segHide(t){undoPush(t);const seg=await loadSeg(),img=await tplIma
     for(let x=0;x<OCC_W;x++){const k=y*OCC_W+x;if(g[k])continue;const fx=Math.min(mw-1.001,Math.max(0,(x+.5)*mw/OCC_W-.5)),x0=fx|0,tx=fx-x0,j=y0*mw+x0;
       const c=(f[j]*(1-tx)+f[j+1]*tx)*(1-ty)+(f[j+mw]*(1-tx)+f[j+mw+1]*tx)*ty;if(c<.5){g[k]=1;n++;}}}
   if(n){m[t.id]=occEnc(g);LS.set('occ',m);}return n;}
+/* segdone: photos auto-hide has already run on, so "All photos" skips them. Photos auto-hidden before this was tracked are
+   recognized by already having 10%+ of the photo hidden. Clear on the brush bar resets it. */
+function segMark(t,on){const m=LS.get('segdone',{});if(on)m[t.id]=1;else delete m[t.id];LS.set('segdone',m);}
+function segWasDone(t){if(LS.get('segdone',{})[t.id])return true;const o=LS.get('occ',{})[t.id];if(!o)return false;
+  try{const g=occDec(o);let n=0;for(let i=0;i<g.length;i++)n+=g[i]?1:0;return n>=g.length*.1;}catch(e){return false;}}
 async function segHideRun(list){const st=$('#seg-st');let k=0,ok=0;try{await loadSeg();}catch(e){toast('Could not load the shirt finder: '+((e&&e.message)||e),8000);return;}
-  for(const t of list){st.textContent=' '+(++k)+' / '+list.length+'…';try{if(await segHide(t)>=0)ok++;}catch(e){}if(curT()&&curT().id===t.id)scheduleRender();}
+  for(const t of list){st.textContent=' '+(++k)+' / '+list.length+'…';try{if(await segHide(t)>=0){ok++;segMark(t,true);}}catch(e){}if(curT()&&curT().id===t.id)scheduleRender();}
   st.textContent=list.length>1?' Done: '+ok+' photos.':'';scheduleRender();scheduleGrid();}
 /* ---------- edge lines: a bendable line along an arm/hair edge; everything on the chosen side of it is hidden (or forced shown).
    Stored as points (0-1 of the photo) so it stays editable, and turned into a mask at render time ---------- */
@@ -1464,7 +1469,7 @@ async function fitBack(t,p){const A=p.w/p.h,men=(t.sex||t.group)==='men',areaIn=
 async function ensureFitAll(list){for(const t of list)await ensureFit(t);}
 
 /* ---------- templates: storage ---------- */
-const SYNC_KEY=k=>/^(thumbadj|ov|turns|quads|names|hidden|excluded|ts|wm|wmimg|shirt|pfcolors|sidefront|sidechest|turned|approved|unhid|crop|cropdef|drawn|occ|occoff|occline|place_.+)$/.test(k);
+const SYNC_KEY=k=>/^(thumbadj|ov|turns|quads|names|hidden|excluded|ts|wm|wmimg|shirt|pfcolors|sidefront|sidechest|turned|approved|unhid|crop|cropdef|drawn|occ|occoff|occline|segdone|place_.+)$/.test(k);
 const LS={get(k,d){try{const v=localStorage.getItem('ms_'+k);return v?JSON.parse(v):d;}catch(e){return d;}},
   set(k,v){try{localStorage.setItem('ms_'+k,JSON.stringify(v));if(SYNC_KEY(k)){const m=syncMeta();m[k]=Date.now();localStorage.setItem('ms__meta',JSON.stringify(m));cloudQueue();}}catch(e){}}};
 function syncMeta(){try{return JSON.parse(localStorage.getItem('ms__meta')||'{}');}catch(e){return {};}}
@@ -1924,7 +1929,7 @@ view.addEventListener('pointerup',e=>{if(!BRUSH_ON||!BRUSH_DOWN)return;e.stopImm
 $('#btn-brush').onclick=()=>{BRUSH_ON=!BRUSH_ON;if(!BRUSH_ON){LN.tool=false;LN.draft=null;LN.sel=-1;LN.side=-1;lnUI();}if(BRUSH_ON){SEL=null;WARP_ON=false;$('#btn-warp').classList.remove('primary');toast('Paint over an arm, hand or hair to hide the print there. “Show print” forces it back. Saves to this photo for every design.',5000);}brushUI();scheduleRender();};
 document.querySelectorAll('#brush-bar [data-bm]').forEach(b=>b.onclick=()=>{BRUSH_M=+b.dataset.bm;if(LN.tool&&BRUSH_M){LN.m=BRUSH_M;if(LN.sel>=0){const t=curT(),L=occLines(t);if(L[LN.sel]){L[LN.sel].m=BRUSH_M;occLinesSet(t,L);scheduleRender();scheduleGrid();}}}brushUI();});
 $('#brush-size').addEventListener('input',()=>brushCursor());
-$('#brush-clear').onclick=()=>{const t=curT();if(!t)return;undoPush(t);occLinesSet(t,[]);LN.sel=-1;LN.side=-1;LN.draft=null;lnUI();const m=LS.get('occ',{});delete m[t.id];LS.set('occ',m);occBr.delete(t.id);scheduleRender();scheduleGrid();};
+$('#brush-clear').onclick=()=>{const t=curT();if(!t)return;undoPush(t);occLinesSet(t,[]);LN.sel=-1;LN.side=-1;LN.draft=null;lnUI();const m=LS.get('occ',{});delete m[t.id];LS.set('occ',m);segMark(t,false);occBr.delete(t.id);scheduleRender();scheduleGrid();};
 $('#brush-undo').onclick=undoDo;
 document.addEventListener('keydown',e=>{if(!BRUSH_ON||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='z'||e.shiftKey||/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||''))return;e.preventDefault();undoDo();});
 $('#brush-done').onclick=()=>{LN.tool=false;LN.draft=null;LN.sel=-1;LN.side=-1;BRUSH_ON=false;brushUI();scheduleRender();};
@@ -1976,7 +1981,9 @@ view.addEventListener('pointermove',e=>{if(!BRUSH_ON||!LN.tool)return;e.stopImme
   const v=[+Math.max(0,Math.min(1,q.x)).toFixed(4),+Math.max(0,Math.min(1,q.y)).toFixed(4)];if(LN.drag.side)ln.s=v;else ln.p[LN.drag.pt]=v;occLinesSet(t,L);scheduleRender();},true);
 view.addEventListener('pointerup',e=>{if(!BRUSH_ON||!LN.tool)return;e.stopImmediatePropagation();if(LN.drag){LN.drag=null;scheduleGrid();}},true);
 $('#seg-one').onclick=()=>{const t=curT();if(t&&!t.scene)segHideRun([t]);};
-$('#seg-all').onclick=()=>{const L=templates.filter(t=>!t.builtin&&!t.scene);if(!L.length)return;if(!confirm('Hide the print outside the shirt on all '+L.length+' of your photos? Your own brush strokes are kept.'))return;segHideRun(L);};
+$('#seg-all').onclick=()=>{const A=templates.filter(t=>!t.builtin&&!t.scene);if(!A.length)return;const L=A.filter(t=>!segWasDone(t)),sk=A.length-L.length;
+  if(!L.length){toast('All '+A.length+' photos are already done. Use “This photo” to redo one.',6000);return;}
+  if(!confirm('Hide the print outside the shirt on '+L.length+' new photo'+(L.length>1?'s':'')+'?'+(sk?' Skipping '+sk+' already done.':'')+' Your own brush strokes are kept.'))return;segHideRun(L);};
 document.addEventListener('keydown',e=>{if(!BRUSH_ON||!LN.tool||/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||''))return;const t=curT();if(!t)return;
   if(e.key==='Enter'&&LN.draft){e.preventDefault();lnFinish();}
   else if(e.key==='Escape'){LN.draft=null;LN.side=-1;LN.sel=-1;lnUI();scheduleRender();}
