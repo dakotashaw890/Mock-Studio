@@ -402,16 +402,25 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
       </div>
       <div class="card" data-grp="export">
         <h2>Shirt thumbnail</h2>
-        <p class="small muted" style="margin:0 0 10px">Your front design on a model in a black tee, cropped from the chin to the waist so the graphic fills the frame. One 2000 × 2000 image per click, always black, whatever colors are picked above. It doesn't add to export counts.</p>
+        <p class="small muted" style="margin:0 0 10px">Your front design on a model in a black tee or hoodie, cropped from the chin to the waist so the graphic fills the frame. One 2000 × 2000 image per click, always black, whatever colors are picked above. It doesn't add to export counts.</p>
+        <div class="row small" style="gap:6px;margin:0 0 6px"><span class="muted">Item:</span><button class="small pill" id="th-t-tee">Tee</button><button class="small pill" id="th-t-hoodie">Hoodie</button></div>
         <div class="row small" style="gap:6px;margin:0 0 8px"><span class="muted">Model:</span><button class="small pill" id="th-s-men">Man</button><button class="small pill" id="th-s-women">Woman</button></div>
-        <canvas id="th-prev" title="Drag to move the frame" width="480" height="480" style="display:none;width:100%;max-width:300px;aspect-ratio:1;border-radius:8px;background:#1a1a1a;margin:0 0 10px"></canvas>
+        <div class="row small" id="th-dragrow" style="gap:6px;margin:0 0 6px;display:none"><span class="muted">Drag moves:</span><button class="small pill" id="th-dm-gfx">Graphic</button><button class="small pill" id="th-dm-frame">Frame</button></div>
+        <canvas id="th-prev" title="Drag to move the graphic or the frame" width="480" height="480" style="display:none;width:100%;max-width:300px;aspect-ratio:1;border-radius:8px;background:#1a1a1a;margin:0 0 10px"></canvas>
         <p class="small muted" id="th-empty" style="margin:0 0 10px">No thumbnail model yet. Make one on your PC (only once), or upload a straight-on photo of a person in a plain black tee, head to hips in frame.</p>
         <div class="row small" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="small" id="th-make" title="Runs one image job in ComfyUI on this PC">Make model on my PC</button><button class="small" id="th-up">Upload photo</button><input type="file" id="th-file" accept="image/png,image/jpeg,image/webp" style="display:none"><span class="small muted" id="th-st"></span></div>
         <div id="th-ctl" style="display:none">
+          <div class="small muted" style="margin:2px 0 4px">This design <span id="th-dname"></span> (saved per design)</div>
+          <label class="row small" style="gap:4px">Graphic size <input type="range" id="th-gs" min="50" max="150" value="100" style="width:110px"> <span id="th-gsv">100%</span></label>
+          <label class="row small" style="gap:4px;margin-top:4px">Left / right <input type="range" id="th-gx" min="-40" max="40" value="0" style="width:110px"> <span id="th-gxv">0</span></label>
+          <label class="row small" style="gap:4px;margin-top:4px">Up / down <input type="range" id="th-gy" min="-40" max="60" value="0" style="width:110px"> <span id="th-gyv">0</span></label>
+          <label class="row small" style="gap:6px;margin-top:6px" id="th-logo-row"><input type="checkbox" id="th-logo"> Shoulder logo <span class="muted" id="th-logo-note">(your Left sleeve design)</span></label>
+          <div class="row small" style="gap:6px;margin:6px 0 10px"><button class="small" id="th-greset">Reset graphic</button></div>
+          <div class="small muted" style="margin:2px 0 4px">This model (all designs)</div>
           <label class="row small" style="gap:4px">Print area size <input type="range" id="th-w" min="80" max="120" value="100" style="width:110px"> <span id="th-wv">100%</span></label>
           <label class="row small" style="gap:4px;margin-top:4px" title="Moves the print area (and your design) up or down on the shirt">Print area height <input type="range" id="th-dy" min="-8" max="8" value="0" style="width:110px"> <span id="th-dyv">0</span></label>
           <label class="row small" style="gap:4px;margin-top:4px" title="Higher = tighter crop">Zoom <input type="range" id="th-z" min="80" max="130" value="100" style="width:110px"> <span id="th-zv">100%</span></label>
-          <div class="row small" style="gap:6px;margin-top:6px;align-items:center"><span class="muted">Drag the preview to move the frame.</span><button class="small" id="th-reset">Reset framing</button></div>
+          <div class="row small" style="gap:6px;margin-top:6px;align-items:center"><button class="small" id="th-reset">Reset framing</button></div>
           <div class="row" style="gap:6px;margin-top:10px"><button id="th-dl">Download thumbnail</button><button id="th-dl2" style="display:none">Download both</button></div>
         </div>
       </div>
@@ -992,7 +1001,7 @@ function sideFrontArea(t){const auto=turnedOn(t)?turnedQuad(t):t.chestQ;const ow
   if(!own)return auto?{q:auto,areaIn:turnedOn(t)?t.turnAreaIn:t.chestAreaIn}:null;
   const A=t._asp||.8,wd=q=>Math.hypot((q[1].x-q[0].x)*A,q[1].y-q[0].y),xs=(t.quad||[]).map(p=>p.x*A),qw=xs.length?Math.max(...xs)-Math.min(...xs):0;
   return {q:own,areaIn:qw>0?wd(own)/(qw/sideSleeveIn(t)):(auto?(turnedOn(t)?t.turnAreaIn:t.chestAreaIn):14)};}
-function layersOf(t){if(t.vt)return [['front',t.quad,t.arc||0]];const v=viewOf(t);
+function layersOf(t){if(t.vt)return t.layers||[['front',t.quad,t.arc||0]];const v=viewOf(t);
   if(v==='back')return [['back',t.quad,t.arc||0]];
   if(v!=='front'){const f=sideFrontOn(t)?sideFrontArea(t):null;if(f){t._sfIn=f.areaIn;return [['front',f.q,0],[v,t.quad,t.arc]];}return [[v,t.quad,t.arc]];}
   const L=[['front',t.quad,t.arc]];for(const s of ['left','right']){if(t._farHide&&t._farHide[s]&&!isManual(t,s))continue;const q=areaOf(t,s);if(q)L.push([s,q,.12]);}return L;}
@@ -1469,7 +1478,7 @@ async function fitBack(t,p){const A=p.w/p.h,men=(t.sex||t.group)==='men',areaIn=
 async function ensureFitAll(list){for(const t of list)await ensureFit(t);}
 
 /* ---------- templates: storage ---------- */
-const SYNC_KEY=k=>/^(thumbadj|ov|turns|quads|names|hidden|excluded|ts|wm|wmimg|shirt|pfcolors|sidefront|sidechest|turned|approved|unhid|crop|cropdef|drawn|occ|occoff|occline|segdone|place_.+)$/.test(k);
+const SYNC_KEY=k=>/^(thumbadj|thumbdes|ov|turns|quads|names|hidden|excluded|ts|wm|wmimg|shirt|pfcolors|sidefront|sidechest|turned|approved|unhid|crop|cropdef|drawn|occ|occoff|occline|segdone|place_.+)$/.test(k);
 const LS={get(k,d){try{const v=localStorage.getItem('ms_'+k);return v?JSON.parse(v):d;}catch(e){return d;}},
   set(k,v){try{localStorage.setItem('ms_'+k,JSON.stringify(v));if(SYNC_KEY(k)){const m=syncMeta();m[k]=Date.now();localStorage.setItem('ms__meta',JSON.stringify(m));cloudQueue();}}catch(e){}}};
 function syncMeta(){try{return JSON.parse(localStorage.getItem('ms__meta')||'{}');}catch(e){return {};}}
@@ -2794,8 +2803,12 @@ $('#btn-dl-all').onclick=async()=>{
     const cols=xcList(),tot=cols.reduce((a,h)=>a+list.filter(t=>aiIn(t,h)).length,0);
     for(const hex of cols)await withColor(hex,async()=>{const dir='mockups/';for(const t of list.filter(t=>aiIn(t,hex))){$('#busy').textContent='Rendering '+(++n)+' of '+tot+'…';const b=await renderFull(t);zip.file(zipName(zip,dir+outName(t)+sizeTag()+'.jpg'),b);await new Promise(r=>setTimeout(r,0));}});
     // the shirt thumbnail for the picked slot (Man or Woman), once, black, in the same folder. Skipped if that slot has no photo or there's no front design
-    {const ts=thCur();if(TH[ts].img&&designs.front){try{$('#busy').textContent='Rendering thumbnail…';const bn=baseName(),title=CUR_TITLE||(looksRandom(bn)?'Mockup':bn);
-      zip.file(zipName(zip,'mockups/'+fitName(title,['Thumbnail',TH_LBL[ts],'Black'])+'.jpg'),await canvasBlob(thCrop(thCompose(ts,2600),thAdj(ts),2000),'image/jpeg',.92));}catch(e){toast('Mockups saved, but the thumbnail couldn\'t be added.',5000);}}}
+    // one thumbnail per item type in the download (hoodie photos -> hoodie thumbnail, everything else -> tee), for the picked Man/Woman
+    if(designs.front){const sx=thSex(thCur()),bn=baseName(),title=CUR_TITLE||(looksRandom(bn)?'Mockup':bn),miss=[];
+      for(const ty of [...new Set(list.map(t=>kindOf(t)==='hoodie'?'hoodie':'tee'))]){const ts=thKey(ty,sx);if(!TH[ts].img){miss.push(TH_LBL[ts].toLowerCase());continue;}
+        try{$('#busy').textContent='Rendering '+TH_LBL[ts].toLowerCase()+' thumbnail…';
+          zip.file(zipName(zip,'mockups/'+fitName(title,['Thumbnail',...thParts(ts),'Black'])+'.jpg'),await canvasBlob(thCrop(thCompose(ts,2600),thAdj(ts),2000),'image/jpeg',.92));}catch(e){toast('Mockups saved, but a thumbnail couldn\'t be added.',5000);}}
+      if(miss.length)toast('No thumbnail '+miss.join(' / ')+' yet, so that thumbnail was skipped.',5000);}
     await addHoodieChart(zip,'mockups/',list);
     $('#busy').textContent='Zipping…';const z=await zip.generateAsync({type:'blob'});
     await saveFile(safeName(baseName())+'-mockups.zip',z);await expBump(expTake());
@@ -2805,14 +2818,21 @@ $('#btn-dl-all').onclick=async()=>{
 /* ---------- shirt thumbnail: the front design on a model in a black tee, chin-to-waist square, always black.
    Two slots (Man, Woman), each with its own photo and framing. Photos are made once on the home PC (ComfyUI) or uploaded,
    kept in this browser (own small database) and on the account (models/<uid>/thumb/men.jpg, women.jpg). No export count. ---------- */
-const TH_SLOTS=['men','women'],TH_LBL={men:'Man',women:'Woman'};
-const TH={men:{img:null,fit:null,url:null},women:{img:null,fit:null,url:null},key:'',comp:null};let thDB=null,thPT=null;
+/* Dec 20: tee and hoodie slots. Tee slots keep their old keys (men, women) so existing photos and settings stay; hoodie slots are hoodie-men / hoodie-women */
+const TH_SLOTS=['men','women','hoodie-men','hoodie-women'],TH_LBL={men:'Man',women:'Woman','hoodie-men':'Hoodie man','hoodie-women':'Hoodie woman'};
+const thSex=s=>/women$/.test(s)?'women':'men',thType=s=>/^hoodie/.test(s)?'hoodie':'tee',thKey=(ty,sx)=>(ty==='hoodie'?'hoodie-':'')+sx;
+const thParts=s=>thType(s)==='hoodie'?['Hoodie',TH_LBL[thSex(s)]]:[TH_LBL[s]],thGarment=s=>thType(s)==='hoodie'?'hoodie':'tee';
+const TH={key:'',comp:null,dmode:'gfx'};for(const k of TH_SLOTS)TH[k]={img:null,fit:null,url:null};let thDB=null,thPT=null;
 const TH_PATH=s=>CS.uid+'/thumb/'+s+'.jpg',TH_OLD=()=>CS.uid+'/thumb/shirt.jpg'; // shirt.jpg: the single slot before Dec 9 evening
 async function thDb(){if(!thDB)thDB=await openIDB('ms-thumb','img','k');return thDB;}
 async function thTx(mode,fn){const db=await thDb();if(!db)throw new Error('no db');return new Promise((res,rej)=>{const tx=db.transaction('img',mode),r=fn(tx.objectStore('img'));tx.oncomplete=()=>res(r&&r.result);tx.onerror=()=>rej(tx.error);});}
 /* settings: {cur, men:{w,dy,z,ox,oy}, women:{...}}. The old single-slot format moves into the slot it was made for */
 function thAll(){let A=LS.get('thumbadj',{});if(A&&!A.men&&!A.women&&(A.w!=null||A.sex||A.z!=null)){const s=A.sex==='women'?'women':'men',o={...A};delete o.sex;A={cur:s,[s]:o};LS.set('thumbadj',A);}return A||{};}
-const thCur=()=>thAll().cur==='women'?'women':'men';
+const thCur=()=>{const A=thAll();return thKey(A.type==='hoodie'?'hoodie':'tee',A.cur==='women'?'women':'men');};
+/* per design (by front design name) and per slot: graphic size and position (relative to the print area) and the shoulder logo */
+const thDesKey=s=>s+'|'+(designs.front?designs.front.name:'');
+function thDes(s){const all=LS.get('thumbdes',{});return {gs:1,gx:0,gy:0,logo:true,...(all[thDesKey(s||thCur())]||{})};}
+function thDesSet(s,patch){const all=LS.get('thumbdes',{});all[thDesKey(s)]={...thDes(s),...patch};LS.set('thumbdes',all);}
 function thAdj(s){return {w:1,dy:0,z:1,ox:0,oy:0,...(thAll()[s||thCur()]||{})};}
 function thAdjSet(s,patch){const A=thAll();A[s]={...thAdj(s),...patch};LS.set('thumbadj',A);}
 /* find the shirt on its background: rows of dark pixels give the top (shoulders/collar) and hem; the run under the armpits gives the body width */
@@ -2831,20 +2851,28 @@ async function thFitPerson(img){try{const [w,h]=fitSize(img.naturalWidth,img.nat
   const q=poseChestQuad(lm);if(!q)return null;const shy=(lm[11].y+lm[12].y)/2,hip=(lm[23].y+lm[24].y)/2,tor=hip-shy,span=Math.abs(lm[11].x-lm[12].x);
   const my=lm[9]&&lm[10]?(lm[9].y+lm[10].y)/2:null,face=my!=null&&lm[0]&&Math.min(lm[9].visibility||0,lm[10].visibility||0)>.4;
   const chin=face?Math.min(my+1.8*Math.max(0,my-lm[0].y),shy-tor*.06):shy-tor*.18;
-  return {kind:'person',quad:q,chin,hip,tor,span,cx:(lm[11].x+lm[12].x)/2,asp:w/h,auto:true};}catch(e){return null;}}
+  const ls=lm[11],le=lm[13],arm=le&&(le.visibility||0)>.3?{ls:{x:ls.x,y:ls.y},le:{x:le.x,y:le.y}}:{};
+  return {kind:'person',quad:q,chin,hip,tor,span,cx:(lm[11].x+lm[12].x)/2,asp:w/h,auto:true,...arm};}catch(e){return null;}}
 async function thFitAny(img){return (await thFitPerson(img))||{kind:'shirt',...thFit(img)};}
 /* person: the detected chest area, scaled from its top centre and moved by the sliders. Plain shirt: 14" wide on a ~21" body, top at the collar */
-function thQuad(s){const f=TH[s].fit,a=thAdj(s);
+function thQuad(s){const q=thQuadBase(s),g=thDes(s),f=TH[s].fit,qw=q[1].x-q[0].x,cx=(q[0].x+q[1].x)/2,top=q[0].y,dx=g.gx*qw,dy=g.gy*qw*(f.asp||1);
+  return q.map(p=>({x:cx+(p.x-cx)*g.gs+dx,y:top+(p.y-top)*g.gs+dy}));}
+/* the shoulder logo: the Left sleeve design on the model's left upper arm (right side of the photo), 3.1" wide like the studio's sleeve areas, a third of the way from shoulder to elbow */
+function thLogoQuad(s){const f=TH[s].fit;if(!f||f.kind!=='person'||!f.ls||!f.le)return null;
+  const wn=f.span*.92*3.1/(thSex(s)==='women'?12:14),hn=wn*f.asp*.6,cx=f.ls.x+(f.le.x-f.ls.x)*.32+wn*.1,cy=f.ls.y+(f.le.y-f.ls.y)*.32;
+  return [{x:cx-wn/2,y:cy-hn/2},{x:cx+wn/2,y:cy-hn/2},{x:cx+wn/2,y:cy+hn/2},{x:cx-wn/2,y:cy+hn/2}];}
+const thLogoOn=s=>!!designs.left&&thDes(s).logo&&!!thLogoQuad(s);
+function thQuadBase(s){const f=TH[s].fit,a=thAdj(s);
   if(f.kind==='person'){const q=f.quad,cx=(q[0].x+q[1].x)/2,top=q[0].y+f.tor*a.dy/100;return q.map(p=>({x:cx+(p.x-cx)*a.w,y:top+(p.y-q[0].y)*a.w}));}
   const Hs=f.bot-f.top,aw=f.bw*14/21*a.w,top=f.top+Hs*(.13+a.dy/100),ah=aw*f.asp*1.2;
   return [{x:f.cx-aw/2,y:top},{x:f.cx+aw/2,y:top},{x:f.cx+aw/2,y:top+ah},{x:f.cx-aw/2,y:top+ah}];}
 /* the whole photo with the design on it, plus the default frame (centre and side, before zoom and your moves) */
 function thCompose(s,max){const S=TH[s],f=S.fit,pack=makePack(S.img,max,null,true),W=pack.w,H=pack.h,q=thQuad(s);
-  const sx0=f.kind==='person'&&s==='women'?'women':'men',vt={id:'__thumb',vt:true,view:'front',quad:q,arc:0,group:sx0,sex:sx0,areaIn:sx0==='women'?12:14,sleeves:{},manual:{}};
+  const sx0=f.kind==='person'&&thSex(s)==='women'?'women':'men',lq=thLogoOn(s)?thLogoQuad(s):null,vt={id:'__thumb',vt:true,view:'front',quad:q,arc:0,group:sx0,sex:sx0,areaIn:sx0==='women'?12:14,sleeves:lq?{left:{quad:lq,turn:60}}:{},manual:{},layers:[['front',q,0],...(lq?[['left',lq,.12]]:[])]};
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),ks=slot;
   try{renderTo(pack,vt,x);}finally{bindSlot(ks);}
   let cx,cy,side;
-  if(f.kind==='person'){const t2=f.chin*H,b2=f.hip*H;side=Math.max(b2-t2,f.span*W*1.3);cx=f.cx*W;cy=(t2+b2)/2;} // chin to waist: the same frame for every design
+  if(f.kind==='person'){const t2=f.chin*H,b2=f.hip*H;side=Math.max(b2-t2,f.span*W*(lq?1.6:1.3));cx=f.cx*W;cy=(t2+b2)/2;} // chin to waist: the same frame for every design
   else{const o=x.getImageData(0,0,W,H).data,b=pack.data;let x0=1e9,x1=-1,y1=-1; // plain shirt: frame around where the ink landed
     for(let y=0;y<H;y+=2)for(let i=0;i<W;i+=2){const k=(y*W+i)*4;if(Math.abs(o[k]-b[k])+Math.abs(o[k+1]-b[k+1])+Math.abs(o[k+2]-b[k+2])>24){if(i<x0)x0=i;if(i>x1)x1=i;if(y>y1)y1=y;}}
     const Hs=(f.bot-f.top)*H,aw=(q[1].x-q[0].x)*W,has=x1>x0,top=f.top*H-Hs*.02,bottom=(has?y1:q[0].y*H+aw*.9)+Hs*.05;side=Math.max(bottom-top,(has?x1-x0:aw)*1.25);cx=f.cx*W;cy=(top+bottom)/2;}
@@ -2854,24 +2882,36 @@ function thRect(C,a){const side=Math.min(C.side/Math.max(.5,a.z),C.W,C.H),cx=C.c
   return {sx:Math.min(C.W-side,Math.max(0,cx-side/2)),sy:Math.min(C.H-side,Math.max(0,cy-side/2)),side};}
 function thCrop(C,a,outW){const r=thRect(C,a),out=document.createElement('canvas');out.width=out.height=outW;const ox=out.getContext('2d');ox.imageSmoothingQuality='high';ox.drawImage(C.c,r.sx,r.sy,r.side,r.side,0,0,outW,outW);stamp(out);return out;}
 function thUI(){const s=thCur(),S=TH[s],has=!!S.img,a=thAdj(s);
-  for(const k of TH_SLOTS){const b=$('#th-s-'+k);b.classList.toggle('on',k===s);b.textContent=TH_LBL[k]+(TH[k].img?' ✓':'');}
+  const ty=thType(s),g0=thDes(s);
+  for(const t2 of ['tee','hoodie']){const b=$('#th-t-'+t2);b.classList.toggle('on',t2===ty);b.textContent=(t2==='tee'?'Tee':'Hoodie')+(TH[thKey(t2,'men')].img||TH[thKey(t2,'women')].img?' ✓':'');}
+  for(const k of ['men','women']){const b=$('#th-s-'+k),kk=thKey(ty,k);b.classList.toggle('on',kk===s);b.textContent=TH_LBL[k]+(TH[kk].img?' ✓':'');}
+  $('#th-dragrow').style.display=has?'':'none';$('#th-dm-gfx').classList.toggle('on',TH.dmode==='gfx');$('#th-dm-frame').classList.toggle('on',TH.dmode!=='gfx');
+  $('#th-dname').textContent=designs.front?'('+designs.front.name+')':'(no front design yet)';
+  $('#th-gs').value=Math.round(g0.gs*100);$('#th-gsv').textContent=Math.round(g0.gs*100)+'%';$('#th-gx').value=Math.round(g0.gx*100);$('#th-gxv').textContent=Math.round(g0.gx*100);$('#th-gy').value=Math.round(g0.gy*100);$('#th-gyv').textContent=Math.round(g0.gy*100);
+  $('#th-logo').checked=!!designs.left&&g0.logo;$('#th-logo').disabled=!designs.left||!thLogoQuad(s);
+  $('#th-logo-note').textContent=!designs.left?'(load a Left sleeve design to use this)':S.fit&&!thLogoQuad(s)?'(couldn\'t find the left arm on this model)':'(your Left sleeve design)';
   $('#th-prev').style.display=has?'block':'none';$('#th-empty').style.display=has?'none':'block';$('#th-ctl').style.display=has?'block':'none';
-  $('#th-empty').textContent='No thumbnail '+TH_LBL[s].toLowerCase()+' yet. Make one on your PC (only once), or upload a straight-on photo of a person in a plain black tee, head to hips in frame.';
+  $('#th-empty').textContent='No thumbnail '+TH_LBL[s].toLowerCase()+' yet. Make one on your PC (only once), or upload a straight-on photo of a person in a plain black '+thGarment(s)+', head to hips in frame.';
   $('#th-make').textContent=has?'Make a new '+TH_LBL[s].toLowerCase():'Make '+TH_LBL[s].toLowerCase()+' on my PC';$('#th-up').textContent=has?'Replace with upload':'Upload photo';
-  $('#th-dl').textContent='Download '+TH_LBL[s].toLowerCase();$('#th-dl2').style.display=TH.men.img&&TH.women.img?'':'none';
+  $('#th-dl').textContent='Download '+TH_LBL[s].toLowerCase();$('#th-dl2').style.display=TH[thKey(ty,'men')].img&&TH[thKey(ty,'women')].img?'':'none';
   $('#th-w').value=Math.round(a.w*100);$('#th-wv').textContent=Math.round(a.w*100)+'%';$('#th-dy').value=a.dy;$('#th-dyv').textContent=(a.dy>0?'+':'')+a.dy;$('#th-z').value=Math.round(a.z*100);$('#th-zv').textContent=Math.round(a.z*100)+'%';}
 function thDraw(){const cv=$('#th-prev');if(!TH.comp)return;cv.getContext('2d').drawImage(thCrop(TH.comp,thAdj(thCur()),cv.width),0,0);}
 function thPreview(force){const s=thCur(),S=TH[s];if(!S.img||!S.fit)return;const cv=$('#th-prev');if(!force&&!cv.offsetParent)return;if(TH.drag)return;
-  const a=thAdj(s),d=designs.front,ck=[s,S.url,d?d.ver:0,JSON.stringify(PL.front||{}),TS.on,a.w,a.dy].join('|'),key=ck+'|'+[a.z,a.ox,a.oy].join(',')+JSON.stringify([WM.on,WM.pos,WM.size,WM.op,WM.tone,!!WM.img]);
+  const a=thAdj(s),d=designs.front,dl=designs.left,ck=[s,S.url,d?d.ver:0,JSON.stringify(PL.front||{}),TS.on,a.w,a.dy,JSON.stringify(thDes(s)),dl?dl.ver:0,JSON.stringify(PL.left||{})].join('|'),key=ck+'|'+[a.z,a.ox,a.oy].join(',')+JSON.stringify([WM.on,WM.pos,WM.size,WM.op,WM.tone,!!WM.img]);
   if(!force&&key===TH.key)return;TH.key=key;
   try{if(!TH.comp||TH.comp.k!==ck){TH.comp=thCompose(s,1100);TH.comp.k=ck;}thDraw();}catch(e){}}
 function thPreviewSoon(){clearTimeout(thPT);thPT=setTimeout(()=>thPreview(false),400);}
 /* drag the preview to move the frame (like moving a photo under a window) */
 {const cv=$('#th-prev');cv.style.touchAction='none';cv.style.cursor='grab';
-  cv.addEventListener('pointerdown',e=>{if(!TH.comp)return;e.preventDefault();cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';TH.drag={x:e.clientX,y:e.clientY,a:thAdj(thCur())};});
-  cv.addEventListener('pointermove',e=>{const D=TH.drag;if(!D)return;const C=TH.comp,r=thRect(C,D.a),k=r.side/cv.getBoundingClientRect().width;
+  cv.addEventListener('pointerdown',e=>{if(!TH.comp)return;e.preventDefault();cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';const s=thCur();
+    TH.drag={x:e.clientX,y:e.clientY,a:thAdj(s),gfx:TH.dmode==='gfx'&&!!designs.front,g:thDes(s),s};});
+  cv.addEventListener('pointermove',e=>{const D=TH.drag;if(!D)return;
+    if(D.gfx){ // move the graphic: canvas pixels -> photo pixels -> print-area widths; redraw at a lower size while dragging
+      const C=TH.comp,r=thRect(C,D.a),k=r.side/cv.getBoundingClientRect().width,q=thQuadBase(D.s),u=k/((q[1].x-q[0].x)*C.W);
+      D.cur={gx:+(D.g.gx+(e.clientX-D.x)*u).toFixed(3),gy:+(D.g.gy+(e.clientY-D.y)*u).toFixed(3)};thDesSet(D.s,D.cur);
+      if(!D.raf)D.raf=requestAnimationFrame(()=>{D.raf=0;if(TH.drag!==D)return;try{const C2=thCompose(D.s,700);C2.k='';cv.getContext('2d').drawImage(thCrop(C2,D.a,cv.width),0,0);}catch(err){}});return;}const C=TH.comp,r=thRect(C,D.a),k=r.side/cv.getBoundingClientRect().width;
     const a={...D.a,ox:D.a.ox-(e.clientX-D.x)*k/C.W,oy:D.a.oy-(e.clientY-D.y)*k/C.H};D.cur=a;requestAnimationFrame(()=>{if(TH.drag)cv.getContext('2d').drawImage(thCrop(C,a,cv.width),0,0);});});
-  const end=()=>{const D=TH.drag;if(!D)return;TH.drag=null;cv.style.cursor='grab';if(!D.cur)return;const C=TH.comp,r=thRect(C,D.cur); // store where the frame really ended up, so pushing past an edge doesn't build up
+  const end=()=>{const D=TH.drag;if(!D)return;TH.drag=null;cv.style.cursor='grab';if(!D.cur)return;if(D.gfx){TH.key='';TH.comp=null;thUI();thPreview(true);return;}const C=TH.comp,r=thRect(C,D.cur); // store where the frame really ended up, so pushing past an edge doesn't build up
     thAdjSet(thCur(),{ox:(r.sx+r.side/2-C.cx)/C.W,oy:(r.sy+r.side/2-C.cy)/C.H});TH.key='';thPreview(true);};
   cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);}
 async function thSet(s,blob,save){const S=TH[s],url=URL.createObjectURL(blob),img=await loadImage(url);if(S.url)URL.revokeObjectURL(S.url);S.url=url;S.img=img;S.fit=await thFitAny(img);TH.key='';TH.comp=null;
@@ -2892,10 +2932,13 @@ setTimeout(thLoad,1500);setTimeout(thLoad,7000); // second try once the account 
 /* thumbnail model: its own pose wording. The pose guides stop at the hips, so the legs come from the text alone, and the generator's
    "weight on one leg" stance made lifted knees and leaning. Here: square to the camera, both feet planted, framed from mid-thigh.
    Body detection re-rolls (up to 3 tries) a shot whose shoulders or hips are turned or tilted, and keeps the squarest. */
-async function thGen(ref,g,st){const base=cfBase(),woman=g==='women',her=woman?'her':'his';
+async function thGen(ref,g,st){const base=cfBase(),woman=thSex(g)==='women',her=woman?'her':'his',hood=thType(g)==='hoodie';
   const pose=`standing straight and square to the camera, chest and hips facing the lens head-on, shoulders level, standing tall with both feet planted flat on the floor about shoulder-width apart, weight evenly on both legs, both legs straight, knees straight, both arms hanging straight down relaxed at ${her} sides with the hands open, a calm neutral stance, nothing covering the front of the shirt`;
-  let person=randomPerson(woman);for(let k=0;k<60&&!/^\S+ white (man|woman)\b/.test(person);k++)person=randomPerson(woman); // thumbnail model is always white; the rest (hair, eyes, beard, tattoos) still varies
+  const okP=p=>/^\S+ white (man|woman)\b/.test(p)&&!(hood&&/tattoo/i.test(p)); // hoodie: long sleeves, so no tattoo wording
+  let person=randomPerson(woman);for(let k=0;k<80&&!okP(person);k++)person=randomPerson(woman); // thumbnail model is always white; the rest (hair, eyes, beard, tattoos) still varies
   let text=cfText(ref,person,'studio','','').replace(/^POSE: .*$/m,'POSE: '+pose).replace(/framed from [a-z -]+ to just above the head with space above the head/,'framed from mid-thigh to just above the head').replace('candid lifestyle photo','clean catalog photo');
+  if(hood){const den=(/full bottom hem visible, (.*)$/m.exec(text)||[])[1]||'distressed denim jeans';
+    text=text.replace(/^CLOTHES: .*$/m,`CLOTHES: a plain blank black pullover hooded sweatshirt (Independent Trading Co. SS4500), nothing printed on it, the hood down and resting flat behind the neck, two drawstrings hanging evenly at the front, a front kangaroo pocket, long sleeves reaching the wrists with ribbed cuffs, a ribbed waistband sitting at the hips, ${woman?'a relaxed unisex fit that still shows her shape':'a relaxed regular unisex fit'}, worn with ${den}`).replace(/(?<!-)\bshirt\b/g,'hoodie');}
   const pb=await (await fetch('vendor/poses/'+ref.id+'.png')).blob(),fd=new FormData();fd.append('image',new File([pb],'ms-pose-'+ref.id+'.png',{type:'image/png'}));fd.append('overwrite','true');
   const up=await fetch(base+'/upload/image',{method:'POST',body:fd});if(!up.ok)throw new Error('ComfyUI refused the pose image.');const u=await up.json(),img=u.subfolder?u.subfolder+'/'+u.name:u.name;
   let best=null;
@@ -2911,10 +2954,10 @@ async function thGen(ref,g,st){const base=cfBase(),woman=g==='women',her=woman?'
       if(lm&&poseChestQuad(lm)){const sp=Math.abs(lm[11].x-lm[12].x)||1;score=Math.abs((lm[11].z||0)-(lm[12].z||0))+Math.abs((lm[23].z||0)-(lm[24].z||0))+Math.abs(lm[11].y-lm[12].y)/sp*2+Math.abs(lm[23].y-lm[24].y)/sp*2;}}catch(e){}
     if(!best||score<best.score)best={score,bl};if(score<.25)break;}
   if(!best)throw new Error('Stopped.');return best.bl;}
-$('#th-make').onclick=async()=>{const base=cfBase(),st=$('#th-st'),g=thCur();
+$('#th-make').onclick=async()=>{const base=cfBase(),st=$('#th-st'),g=thCur(),gx=thSex(g);
   try{const r=await fetch(base+'/system_stats');if(!r.ok)throw 0;}catch(e){toast('Can\'t reach ComfyUI at '+base+'. This only works on the PC running ComfyUI. Upload a photo instead.',7000);return;}
-  if(!await confirmDlg('Make a thumbnail '+TH_LBL[g].toLowerCase()+' on your PC?','Runs one image job in ComfyUI: a white '+TH_LBL[g].toLowerCase()+' facing the camera in a plain black tee, standing square to the camera with arms straight down and weight on both feet, soft studio light on a plain grey backdrop, same look as your blank models (about 30–60 seconds with the upscaler; up to 3 tries if the body comes out turned). It replaces the current thumbnail '+TH_LBL[g].toLowerCase()+'.','Make it'))return;
-  const ids=(g==='women'?['f07','f04']:['m03','m01']).filter(id=>{const t=poseRef(id);return t&&viewOf(t)==='front';}); // the most square, arms-down guide first
+  if(!await confirmDlg('Make a thumbnail '+TH_LBL[g].toLowerCase()+' on your PC?','Runs one image job in ComfyUI: a white '+(gx==='women'?'woman':'man')+' facing the camera in a plain black '+thGarment(g)+', standing square to the camera with arms straight down and weight on both feet, soft studio light on a plain grey backdrop, same look as your blank models (about 30–60 seconds with the upscaler; up to 3 tries if the body comes out turned). It replaces the current thumbnail '+TH_LBL[g].toLowerCase()+'.','Make it'))return;
+  const ids=(gx==='women'?['f07','f04']:['m03','m01']).filter(id=>{const t=poseRef(id);return t&&viewOf(t)==='front';}); // the most square, arms-down guide first
   if(!ids.length){toast('No straight pose guide found for that gender.');return;}
   const ref=poseRef(ids[0]),btn=$('#th-make');btn.disabled=true;CF.stop=false;
   try{let bl=await thGen(ref,g,st);
@@ -2922,7 +2965,12 @@ $('#th-make').onclick=async()=>{const base=cfBase(),st=$('#th-st'),g=thCur();
     const im=await loadImage(URL.createObjectURL(bl)),[w,h]=fitSize(im.naturalWidth,im.naturalHeight,2600);st.textContent='Finding the chest…';await thSet(g,await canvasBlob(drawScaled(im,w,h),'image/jpeg',.93),true);
     st.textContent='';toast(TH[g].fit.kind==='person'?'Thumbnail '+TH_LBL[g].toLowerCase()+' ready.':'Made it, but couldn\'t find the body. Try again.',5000);}
   catch(e){st.textContent='';toast((e&&e.message)||'Couldn\'t make the model.',6000);}finally{btn.disabled=false;}};
-for(const k of TH_SLOTS)$('#th-s-'+k).onclick=()=>{const A=thAll();A.cur=k;LS.set('thumbadj',A);TH.key='';TH.comp=null;thUI();thPreview(true);};
+for(const k of ['men','women'])$('#th-s-'+k).onclick=()=>{const A=thAll();A.cur=k;LS.set('thumbadj',A);TH.key='';TH.comp=null;thUI();thPreview(true);};
+for(const k of ['tee','hoodie'])$('#th-t-'+k).onclick=()=>{const A=thAll();A.type=k;LS.set('thumbadj',A);TH.key='';TH.comp=null;thUI();thPreview(true);};
+for(const [id,m] of [['th-dm-gfx','gfx'],['th-dm-frame','frame']])$('#'+id).onclick=()=>{TH.dmode=m;thUI();};
+for(const [id,k] of [['th-gs','gs'],['th-gx','gx'],['th-gy','gy']])$('#'+id).oninput=e=>{if(!designs.front)return;thDesSet(thCur(),{[k]:+e.target.value/100});thUI();thPreviewSoon();};
+$('#th-logo').onchange=e=>{thDesSet(thCur(),{logo:e.target.checked});TH.key='';thUI();thPreview(true);};
+$('#th-greset').onclick=()=>{thDesSet(thCur(),{gs:1,gx:0,gy:0});TH.key='';thUI();thPreview(true);};
 $('#th-up').onclick=()=>$('#th-file').click();
 $('#th-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const s=thCur();try{const im=await fileToImage(f),[w,h]=fitSize(im.naturalWidth,im.naturalHeight,2600);await thSet(s,await canvasBlob(drawScaled(im,w,h),'image/jpeg',.93),true);toast('Thumbnail '+TH_LBL[s].toLowerCase()+' saved.');}catch(err){toast('Couldn\'t read that file.');}};
 for(const [id,k,sc] of [['th-w','w',100],['th-dy','dy',1],['th-z','z',100]])$('#'+id).oninput=e=>{thAdjSet(thCur(),{[k]:+e.target.value/sc});thUI();thPreviewSoon();};
@@ -2930,10 +2978,10 @@ $('#th-reset').onclick=()=>{thAdjSet(thCur(),{z:1,ox:0,oy:0});thUI();thPreview(t
 async function thSave(list){if(!designs.front){toast('Upload a front design first.');return;}
   busy(true);try{const bn=baseName(),title=CUR_TITLE||(looksRandom(bn)?'Mockup':bn);
     for(const s of list){$('#busy').textContent='Rendering '+TH_LBL[s].toLowerCase()+'…';const b=await canvasBlob(thCrop(thCompose(s,2600),thAdj(s),2000),'image/jpeg',.92);
-      await saveFile(fitName(title,['Thumbnail',TH_LBL[s],'Black'])+'.jpg',b);await new Promise(r=>setTimeout(r,300));}}
+      await saveFile(fitName(title,['Thumbnail',...thParts(s),'Black'])+'.jpg',b);await new Promise(r=>setTimeout(r,300));}}
   catch(e){toast('Export failed.');}finally{$('#busy').textContent='Rendering…';busy(false);}}
 $('#th-dl').onclick=()=>{const s=thCur();if(!TH[s].img){toast('Make or upload the thumbnail '+TH_LBL[s].toLowerCase()+' first.');return;}thSave([s]);};
-$('#th-dl2').onclick=()=>thSave(TH_SLOTS.filter(s=>TH[s].img));
+$('#th-dl2').onclick=()=>{const ty=thType(thCur());thSave(['men','women'].map(x=>thKey(ty,x)).filter(s=>TH[s].img));};
 setInterval(thPreviewSoon,2000); // picks up design and placement changes while the Export panel is open (skips work when nothing changed or it's hidden)
 
 /* ---------- Etsy listing set ---------- */
