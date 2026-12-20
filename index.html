@@ -405,7 +405,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
         <p class="small muted" style="margin:0 0 10px">Your front design on a model in a black tee or hoodie, cropped from the chin to the waist so the graphic fills the frame. One 2000 × 2000 image per click, always black, whatever colors are picked above. It doesn't add to export counts.</p>
         <div class="row small" style="gap:6px;margin:0 0 6px"><span class="muted">Item:</span><button class="small pill" id="th-t-tee">Tee</button><button class="small pill" id="th-t-hoodie">Hoodie</button></div>
         <div class="row small" style="gap:6px;margin:0 0 8px"><span class="muted">Model:</span><button class="small pill" id="th-s-men">Man</button><button class="small pill" id="th-s-women">Woman</button></div>
-        <div class="row small" id="th-dragrow" style="gap:6px;margin:0 0 6px;display:none"><span class="muted">Drag moves:</span><button class="small pill" id="th-dm-gfx">Graphic</button><button class="small pill" id="th-dm-frame">Frame</button></div>
+        <div class="row small" id="th-dragrow" style="gap:6px;margin:0 0 6px;display:none"><span class="muted">Drag moves:</span><button class="small pill" id="th-dm-gfx">Graphic</button><button class="small pill" id="th-dm-logo">Shoulder logo</button><button class="small pill" id="th-dm-frame">Frame</button></div>
         <canvas id="th-prev" title="Drag to move the graphic or the frame" width="480" height="480" style="display:none;width:100%;max-width:300px;aspect-ratio:1;border-radius:8px;background:#1a1a1a;margin:0 0 10px"></canvas>
         <p class="small muted" id="th-empty" style="margin:0 0 10px">No thumbnail model yet. Make one on your PC (only once), or upload a straight-on photo of a person in a plain black tee, head to hips in frame.</p>
         <div class="row small" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="small" id="th-make" title="Runs one image job in ComfyUI on this PC">Make model on my PC</button><button class="small" id="th-up">Upload photo</button><input type="file" id="th-file" accept="image/png,image/jpeg,image/webp" style="display:none"><span class="small muted" id="th-st"></span></div>
@@ -415,6 +415,13 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           <label class="row small" style="gap:4px;margin-top:4px">Left / right <input type="range" id="th-gx" min="-40" max="40" value="0" style="width:110px"> <span id="th-gxv">0</span></label>
           <label class="row small" style="gap:4px;margin-top:4px">Up / down <input type="range" id="th-gy" min="-40" max="60" value="0" style="width:110px"> <span id="th-gyv">0</span></label>
           <label class="row small" style="gap:6px;margin-top:6px" id="th-logo-row"><input type="checkbox" id="th-logo"> Shoulder logo <span class="muted" id="th-logo-note">(your Left sleeve design)</span></label>
+          <div id="th-logo-ctl" style="display:none;margin:4px 0 0 18px">
+            <label class="row small" style="gap:4px">Logo size <input type="range" id="th-ls" min="40" max="200" value="100" style="width:100px"> <span id="th-lsv">100%</span></label>
+            <label class="row small" style="gap:4px;margin-top:4px">Logo left / right <input type="range" id="th-lx" min="-150" max="150" value="0" style="width:100px"> <span id="th-lxv">0</span></label>
+            <label class="row small" style="gap:4px;margin-top:4px">Logo up / down <input type="range" id="th-ly" min="-200" max="200" value="0" style="width:100px"> <span id="th-lyv">0</span></label>
+            <label class="row small" style="gap:4px;margin-top:4px" title="How far the logo wraps around the sleeve. Higher = more side-on and narrower">Logo wrap <input type="range" id="th-lt" min="0" max="85" value="60" style="width:100px"> <span id="th-ltv">60°</span></label>
+            <div class="row small" style="margin-top:4px"><button class="small" id="th-lreset">Reset logo</button></div>
+          </div>
           <div class="row small" style="gap:6px;margin:6px 0 10px"><button class="small" id="th-greset">Reset graphic</button></div>
           <div class="small muted" style="margin:2px 0 4px">This model (all designs)</div>
           <label class="row small" style="gap:4px">Print area size <input type="range" id="th-w" min="80" max="120" value="100" style="width:110px"> <span id="th-wv">100%</span></label>
@@ -2837,7 +2844,7 @@ function thAll(){let A=LS.get('thumbadj',{});if(A&&!A.men&&!A.women&&(A.w!=null|
 const thCur=()=>{const A=thAll();return thKey(A.type==='hoodie'?'hoodie':'tee',A.cur==='women'?'women':'men');};
 /* per design (by front design name) and per slot: graphic size and position (relative to the print area) and the shoulder logo */
 const thDesKey=s=>s+'|'+(designs.front?designs.front.name:'');
-function thDes(s){const all=LS.get('thumbdes',{});return {gs:1,gx:0,gy:0,logo:true,...(all[thDesKey(s||thCur())]||{})};}
+function thDes(s){const all=LS.get('thumbdes',{});return {gs:1,gx:0,gy:0,logo:true,ls:1,lx:0,ly:0,lt:60,...(all[thDesKey(s||thCur())]||{})};}
 function thDesSet(s,patch){const all=LS.get('thumbdes',{});all[thDesKey(s)]={...thDes(s),...patch};LS.set('thumbdes',all);}
 function thAdj(s){return {w:1,dy:0,z:1,ox:0,oy:0,...(thAll()[s||thCur()]||{})};}
 function thAdjSet(s,patch){const A=thAll();A[s]={...thAdj(s),...patch};LS.set('thumbadj',A);}
@@ -2865,7 +2872,7 @@ function thQuad(s){const q=thQuadBase(s),g=thDes(s),f=TH[s].fit,qw=q[1].x-q[0].x
   return q.map(p=>({x:cx+(p.x-cx)*g.gs+dx,y:top+(p.y-top)*g.gs+dy}));}
 /* the shoulder logo: the Left sleeve design on the model's left upper arm (right side of the photo), 3.1" wide like the studio's sleeve areas, a third of the way from shoulder to elbow */
 function thLogoQuad(s){const f=TH[s].fit;if(!f||f.kind!=='person'||!f.ls||!f.le)return null;
-  const wn=f.span*.92*3.1/(thSex(s)==='women'?12:14),hn=wn*f.asp*.6,cx=f.ls.x+(f.le.x-f.ls.x)*.32+wn*.1,cy=f.ls.y+(f.le.y-f.ls.y)*.32;
+  const g=thDes(s),w0=f.span*.92*3.1/(thSex(s)==='women'?12:14),wn=w0*g.ls,hn=wn*f.asp*.6,cx=f.ls.x+(f.le.x-f.ls.x)*.32+w0*.1+g.lx*w0,cy=f.ls.y+(f.le.y-f.ls.y)*.32+g.ly*w0*f.asp;
   return [{x:cx-wn/2,y:cy-hn/2},{x:cx+wn/2,y:cy-hn/2},{x:cx+wn/2,y:cy+hn/2},{x:cx-wn/2,y:cy+hn/2}];}
 const thLogoOn=s=>!!designs.left&&thDes(s).logo&&!!thLogoQuad(s);
 function thQuadBase(s){const f=TH[s].fit,a=thAdj(s);
@@ -2874,7 +2881,7 @@ function thQuadBase(s){const f=TH[s].fit,a=thAdj(s);
   return [{x:f.cx-aw/2,y:top},{x:f.cx+aw/2,y:top},{x:f.cx+aw/2,y:top+ah},{x:f.cx-aw/2,y:top+ah}];}
 /* the whole photo with the design on it, plus the default frame (centre and side, before zoom and your moves) */
 function thCompose(s,max){const S=TH[s],f=S.fit,pack=makePack(S.img,max,null,true),W=pack.w,H=pack.h,q=thQuad(s);
-  const sx0=f.kind==='person'&&thSex(s)==='women'?'women':'men',lq=thLogoOn(s)?thLogoQuad(s):null,vt={id:'__thumb',vt:true,view:'front',quad:q,arc:0,group:sx0,sex:sx0,areaIn:sx0==='women'?12:14,sleeves:lq?{left:{quad:lq,turn:60}}:{},manual:{},layers:[['front',q,0],...(lq?[['left',lq,.12]]:[])]};
+  const sx0=f.kind==='person'&&thSex(s)==='women'?'women':'men',lq=thLogoOn(s)?thLogoQuad(s):null,vt={id:'__thumb',vt:true,view:'front',quad:q,arc:0,group:sx0,sex:sx0,areaIn:sx0==='women'?12:14,sleeves:lq?{left:{quad:lq,turn:thDes(s).lt}}:{},manual:{},layers:[['front',q,0],...(lq?[['left',lq,.12]]:[])]};
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),ks=slot;
   try{renderTo(pack,vt,x);}finally{bindSlot(ks);}
   let cx,cy,side;
@@ -2891,7 +2898,10 @@ function thUI(){const s=thCur(),S=TH[s],has=!!S.img,a=thAdj(s);
   const ty=thType(s),g0=thDes(s);
   for(const t2 of ['tee','hoodie']){const b=$('#th-t-'+t2);b.classList.toggle('on',t2===ty);b.textContent=(t2==='tee'?'Tee':'Hoodie')+(TH[thKey(t2,'men')].img||TH[thKey(t2,'women')].img?' ✓':'');}
   for(const k of ['men','women']){const b=$('#th-s-'+k),kk=thKey(ty,k);b.classList.toggle('on',kk===s);b.textContent=TH_LBL[k]+(TH[kk].img?' ✓':'');}
-  $('#th-dragrow').style.display=has?'':'none';$('#th-dm-gfx').classList.toggle('on',TH.dmode==='gfx');$('#th-dm-frame').classList.toggle('on',TH.dmode!=='gfx');
+  $('#th-dragrow').style.display=has?'':'none';const lon=thLogoOn(s);if(TH.dmode==='logo'&&!lon)TH.dmode='gfx';$('#th-dm-logo').style.display=lon?'':'none';
+  for(const [id,m] of [['th-dm-gfx','gfx'],['th-dm-logo','logo'],['th-dm-frame','frame']])$('#'+id).classList.toggle('on',TH.dmode===m);
+  $('#th-logo-ctl').style.display=lon?'':'none';$('#th-ls').value=Math.round(g0.ls*100);$('#th-lsv').textContent=Math.round(g0.ls*100)+'%';$('#th-lx').value=Math.round(g0.lx*100);$('#th-lxv').textContent=Math.round(g0.lx*100);
+  $('#th-ly').value=Math.round(g0.ly*100);$('#th-lyv').textContent=Math.round(g0.ly*100);$('#th-lt').value=g0.lt;$('#th-ltv').textContent=g0.lt+'°';
   $('#th-dname').textContent=designs.front?'('+designs.front.name+')':'(no front design yet)';
   $('#th-gs').value=Math.round(g0.gs*100);$('#th-gsv').textContent=Math.round(g0.gs*100)+'%';$('#th-gx').value=Math.round(g0.gx*100);$('#th-gxv').textContent=Math.round(g0.gx*100);$('#th-gy').value=Math.round(g0.gy*100);$('#th-gyv').textContent=Math.round(g0.gy*100);
   $('#th-logo').checked=!!designs.left&&g0.logo;$('#th-logo').disabled=!designs.left||!thLogoQuad(s);
@@ -2910,11 +2920,14 @@ function thPreviewSoon(){clearTimeout(thPT);thPT=setTimeout(()=>thPreview(false)
 /* drag the preview to move the frame (like moving a photo under a window) */
 {const cv=$('#th-prev');cv.style.touchAction='none';cv.style.cursor='grab';
   cv.addEventListener('pointerdown',e=>{if(!TH.comp)return;e.preventDefault();cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';const s=thCur();
-    TH.drag={x:e.clientX,y:e.clientY,a:thAdj(s),gfx:TH.dmode==='gfx'&&!!designs.front,g:thDes(s),s};});
+    const logo=TH.dmode==='logo'&&!!designs.front&&thLogoOn(s);TH.drag={x:e.clientX,y:e.clientY,a:thAdj(s),gfx:(TH.dmode==='gfx'||logo)&&!!designs.front,logo,g:thDes(s),s};});
   cv.addEventListener('pointermove',e=>{const D=TH.drag;if(!D)return;
     if(D.gfx){ // move the graphic: canvas pixels -> photo pixels -> print-area widths; redraw at a lower size while dragging
-      const C=TH.comp,r=thRect(C,D.a),k=r.side/cv.getBoundingClientRect().width,q=thQuadBase(D.s),u=k/((q[1].x-q[0].x)*C.W);
-      D.cur={gx:+(D.g.gx+(e.clientX-D.x)*u).toFixed(3),gy:+(D.g.gy+(e.clientY-D.y)*u).toFixed(3)};thDesSet(D.s,D.cur);
+      const C=TH.comp,r=thRect(C,D.a),k=r.side/cv.getBoundingClientRect().width,f=TH[D.s].fit;
+      if(D.logo){const w0=f.span*.92*3.1/(thSex(D.s)==='women'?12:14),u=k/(w0*C.W); // logo offsets are in base-logo widths
+        D.cur={lx:+(D.g.lx+(e.clientX-D.x)*u).toFixed(3),ly:+(D.g.ly+(e.clientY-D.y)*u).toFixed(3)};}
+      else{const q=thQuadBase(D.s),u=k/((q[1].x-q[0].x)*C.W);D.cur={gx:+(D.g.gx+(e.clientX-D.x)*u).toFixed(3),gy:+(D.g.gy+(e.clientY-D.y)*u).toFixed(3)};}
+      thDesSet(D.s,D.cur);
       if(!D.raf)D.raf=requestAnimationFrame(()=>{D.raf=0;if(TH.drag!==D)return;try{const C2=thCompose(D.s,700);C2.k='';cv.getContext('2d').drawImage(thCrop(C2,D.a,cv.width),0,0);}catch(err){}});return;}const C=TH.comp,r=thRect(C,D.a),k=r.side/cv.getBoundingClientRect().width;
     const a={...D.a,ox:D.a.ox-(e.clientX-D.x)*k/C.W,oy:D.a.oy-(e.clientY-D.y)*k/C.H};D.cur=a;requestAnimationFrame(()=>{if(TH.drag)cv.getContext('2d').drawImage(thCrop(C,a,cv.width),0,0);});});
   const end=()=>{const D=TH.drag;if(!D)return;TH.drag=null;cv.style.cursor='grab';if(!D.cur)return;if(D.gfx){TH.key='';TH.comp=null;thUI();thPreview(true);return;}const C=TH.comp,r=thRect(C,D.cur); // store where the frame really ended up, so pushing past an edge doesn't build up
@@ -2973,9 +2986,11 @@ $('#th-make').onclick=async()=>{const base=cfBase(),st=$('#th-st'),g=thCur(),gx=
   catch(e){st.textContent='';toast((e&&e.message)||'Couldn\'t make the model.',6000);}finally{btn.disabled=false;}};
 for(const k of ['men','women'])$('#th-s-'+k).onclick=()=>{const A=thAll();A.cur=k;LS.set('thumbadj',A);TH.key='';TH.comp=null;thUI();thPreview(true);};
 for(const k of ['tee','hoodie'])$('#th-t-'+k).onclick=()=>{const A=thAll();A.type=k;LS.set('thumbadj',A);TH.key='';TH.comp=null;thUI();thPreview(true);};
-for(const [id,m] of [['th-dm-gfx','gfx'],['th-dm-frame','frame']])$('#'+id).onclick=()=>{TH.dmode=m;thUI();};
+for(const [id,m] of [['th-dm-gfx','gfx'],['th-dm-logo','logo'],['th-dm-frame','frame']])$('#'+id).onclick=()=>{TH.dmode=m;thUI();};
 for(const [id,k] of [['th-gs','gs'],['th-gx','gx'],['th-gy','gy']])$('#'+id).oninput=e=>{if(!designs.front)return;thDesSet(thCur(),{[k]:+e.target.value/100});thUI();thPreviewSoon();};
 $('#th-logo').onchange=e=>{thDesSet(thCur(),{logo:e.target.checked});TH.key='';thUI();thPreview(true);};
+for(const [id,k,sc] of [['th-ls','ls',100],['th-lx','lx',100],['th-ly','ly',100],['th-lt','lt',1]])$('#'+id).oninput=e=>{if(!designs.front)return;thDesSet(thCur(),{[k]:+e.target.value/sc});thUI();thPreviewSoon();};
+$('#th-lreset').onclick=()=>{thDesSet(thCur(),{ls:1,lx:0,ly:0,lt:60});TH.key='';thUI();thPreview(true);};
 $('#th-greset').onclick=()=>{thDesSet(thCur(),{gs:1,gx:0,gy:0});TH.key='';thUI();thPreview(true);};
 $('#th-up').onclick=()=>$('#th-file').click();
 $('#th-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const s=thCur();try{const im=await fileToImage(f),[w,h]=fitSize(im.naturalWidth,im.naturalHeight,2600);await thSet(s,await canvasBlob(drawScaled(im,w,h),'image/jpeg',.93),true);toast('Thumbnail '+TH_LBL[s].toLowerCase()+' saved.');}catch(err){toast('Couldn\'t read that file.');}};
