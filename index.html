@@ -406,6 +406,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
         <div class="row small" style="gap:6px;margin:0 0 6px"><span class="muted">Item:</span><button class="small pill" id="th-t-tee">Tee</button><button class="small pill" id="th-t-hoodie">Hoodie</button></div>
         <div class="row small" style="gap:6px;margin:0 0 8px"><span class="muted">Model:</span><button class="small pill" id="th-s-men">Man</button><button class="small pill" id="th-s-women">Woman</button></div>
         <div class="row small" id="th-dragrow" style="gap:6px;margin:0 0 6px;display:none"><span class="muted">Drag moves:</span><button class="small pill" id="th-dm-gfx">Graphic</button><button class="small pill" id="th-dm-logo">Shoulder logo</button><button class="small pill" id="th-dm-frame">Frame</button></div>
+        <div class="small muted" id="th-hint" style="margin:0 0 6px;display:none">Drag on the preview to move. Click it, then arrow keys nudge (Shift = 5×). Mouse wheel resizes (zooms in Frame mode).</div>
         <canvas id="th-prev" title="Drag to move the graphic or the frame" width="480" height="480" style="display:none;width:100%;max-width:300px;aspect-ratio:1;border-radius:8px;background:#1a1a1a;margin:0 0 10px"></canvas>
         <p class="small muted" id="th-empty" style="margin:0 0 10px">No thumbnail model yet. Make one on your PC (only once), or upload a straight-on photo of a person in a plain black tee, head to hips in frame.</p>
         <div class="row small" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="small" id="th-make" title="Runs one image job in ComfyUI on this PC">Make model on my PC</button><button class="small" id="th-up">Upload photo</button><input type="file" id="th-file" accept="image/png,image/jpeg,image/webp" style="display:none"><span class="small muted" id="th-st"></span></div>
@@ -1094,7 +1095,7 @@ function maskBack(out,snap,mk,pack){const o=out.data,{w,h}=pack,f=(x,y)=>mk.at(x
 function renderTo(pack,t,ctx,edit){
   const out=new ImageData(new Uint8ClampedArray(pack.data),pack.w,pack.h);
   const L=layersOf(t).slice(); if(edit&&!L.some(l=>l[0]===edit.slot))L.push([edit.slot,edit.quad,.12]);
-  for(const [s,q,arc] of L){const qq=edit&&edit.slot===s?edit.quad:q;if(!qq||!designs[s])continue;curFlat=!!t.scene;const TRN=s==='front'&&isSide(t)&&turnedOn(t);CAPTURN=TRN;const DRW=drawnOn(t,s)||!!(edit&&edit.slot===s);GUARD=!DRW&&viewOf(t)==='front'&&!!t._facing&&(s==='front'||s===t._facing)&&!(!occOff(t)&&occBrush(t)); /* old colour check that keeps ink on the shirt: skipped once the photo has hide-outside-shirt or brush work, because it also cut the print where light catches a black shirt */const MKT=TRN?sideMasks.get(t.id):null,SNAP=MKT?new Uint8ClampedArray(out.data):null;curTurn=TRN?(viewOf(t)==='left'?-1:1)*TURN_RAD:s==='front'&&!(edit&&edit.slot==='front')&&typeof t.chestTurn==='number'?t.chestTurn:0;withSlot(s,()=>composite(pack,qq,ctx,arc,out,areaInches(t,s),s==='back'?null:s==='front'?(TRN?null:isSide(t)&&t.chestQ?{front:true,side:true,own:!!t._sfOwn,women:t.group==='women'||t.sex==='women',mask:sideMasks.get(t.id)||null,dS:viewOf(t)==='left'?-1:1,turn:turnOf(t,'front'),clip:t.chestClip?{x:t.chestClip.x*pack.w,y:t.chestClip.y*pack.h,d:viewOf(t)==='left'?-1:1}:null}:null):(DRW?{front:false,noHem:true,fmask:null,turn:(edit&&edit.slot===s&&typeof edit.turn==='number'?edit.turn:turnOf(t,s))-turnDefault(t,s)}:{front:viewOf(t)==='front'&&t._facing!==s,noHem:viewOf(t)==='front'&&t._facing===s,fmask:viewOf(t)==='front'&&!(t._facing===s&&!t._maskExact)?fitMasks.get(t.id)||null:null,turn:(edit&&edit.slot===s&&typeof edit.turn==='number'?edit.turn:turnOf(t,s))})),t);if(MKT)maskBack(out,SNAP,MKT,pack);}
+  for(const [s,q,arc] of L){const qq=edit&&edit.slot===s?edit.quad:q;if(!qq||!designs[s])continue;curFlat=!!t.scene;const TRN=s==='front'&&isSide(t)&&turnedOn(t);CAPTURN=TRN;const DRW=drawnOn(t,s)||!!(edit&&edit.slot===s);GUARD=!DRW&&viewOf(t)==='front'&&!!t._facing&&(s==='front'||s===t._facing)&&!(!occOff(t)&&occBrush(t)); /* old colour check that keeps ink on the shirt: skipped once the photo has hide-outside-shirt or brush work, because it also cut the print where light catches a black shirt */const MKT=TRN?sideMasks.get(t.id):null,SNAP=MKT?new Uint8ClampedArray(out.data):null;curTurn=TRN?(viewOf(t)==='left'?-1:1)*TURN_RAD:s==='front'&&!(edit&&edit.slot==='front')&&typeof t.chestTurn==='number'?t.chestTurn:0;withSlot(s,()=>composite(pack,qq,ctx,arc,out,areaInches(t,s),s==='back'?null:s==='front'?(TRN?null:isSide(t)&&t.chestQ?{front:true,side:true,own:!!t._sfOwn,women:t.group==='women'||t.sex==='women',mask:sideMasks.get(t.id)||null,dS:viewOf(t)==='left'?-1:1,turn:turnOf(t,'front'),clip:t.chestClip?{x:t.chestClip.x*pack.w,y:t.chestClip.y*pack.h,d:viewOf(t)==='left'?-1:1}:null}:null):(DRW?{front:false,noHem:true,fmask:null,turn:(edit&&edit.slot===s&&typeof edit.turn==='number'?edit.turn:turnOf(t,s))-turnDefault(t,s)}:{front:viewOf(t)==='front'&&t._facing!==s,noHem:viewOf(t)==='front'&&(t._facing===s||!!t.vt),fmask:viewOf(t)==='front'&&!(t._facing===s&&!t._maskExact)?fitMasks.get(t.id)||null:null,turn:(edit&&edit.slot===s&&typeof edit.turn==='number'?edit.turn:turnOf(t,s))})),t);if(MKT)maskBack(out,SNAP,MKT,pack);}
   occApply(t,pack,out);
   ctx.putImageData(out,0,0);
 }
@@ -2898,7 +2899,7 @@ function thUI(){const s=thCur(),S=TH[s],has=!!S.img,a=thAdj(s);
   const ty=thType(s),g0=thDes(s);
   for(const t2 of ['tee','hoodie']){const b=$('#th-t-'+t2);b.classList.toggle('on',t2===ty);b.textContent=(t2==='tee'?'Tee':'Hoodie')+(TH[thKey(t2,'men')].img||TH[thKey(t2,'women')].img?' ✓':'');}
   for(const k of ['men','women']){const b=$('#th-s-'+k),kk=thKey(ty,k);b.classList.toggle('on',kk===s);b.textContent=TH_LBL[k]+(TH[kk].img?' ✓':'');}
-  $('#th-dragrow').style.display=has?'':'none';const lon=thLogoOn(s);if(TH.dmode==='logo'&&!lon)TH.dmode='gfx';$('#th-dm-logo').style.display=lon?'':'none';
+  $('#th-dragrow').style.display=has?'':'none';$('#th-hint').style.display=has?'':'none';const lon=thLogoOn(s);if(TH.dmode==='logo'&&!lon)TH.dmode='gfx';$('#th-dm-logo').style.display=lon?'':'none';
   for(const [id,m] of [['th-dm-gfx','gfx'],['th-dm-logo','logo'],['th-dm-frame','frame']])$('#'+id).classList.toggle('on',TH.dmode===m);
   $('#th-logo-ctl').style.display=lon?'':'none';$('#th-ls').value=Math.round(g0.ls*100);$('#th-lsv').textContent=Math.round(g0.ls*100)+'%';$('#th-lx').value=Math.round(g0.lx*100);$('#th-lxv').textContent=Math.round(g0.lx*100);
   $('#th-ly').value=Math.round(g0.ly*100);$('#th-lyv').textContent=Math.round(g0.ly*100);$('#th-lt').value=g0.lt;$('#th-ltv').textContent=g0.lt+'°';
@@ -2991,6 +2992,27 @@ for(const [id,k] of [['th-gs','gs'],['th-gx','gx'],['th-gy','gy']])$('#'+id).oni
 $('#th-logo').onchange=e=>{thDesSet(thCur(),{logo:e.target.checked});TH.key='';thUI();thPreview(true);};
 for(const [id,k,sc] of [['th-ls','ls',100],['th-lx','lx',100],['th-ly','ly',100],['th-lt','lt',1]])$('#'+id).oninput=e=>{if(!designs.front)return;thDesSet(thCur(),{[k]:+e.target.value/sc});thUI();thPreviewSoon();};
 $('#th-lreset').onclick=()=>{thDesSet(thCur(),{ls:1,lx:0,ly:0,lt:60});TH.key='';thUI();thPreview(true);};
+/* finer control: −/+ on every thumbnail slider (one step; Shift = 5), sliders fill the row */
+for(const r of $$('#th-ctl input[type=range]')){r.style.width='';r.style.flex='1';r.style.minWidth='90px';
+  const mk=(t,d)=>{const b=document.createElement('button');b.type='button';b.className='small';b.style.cssText='padding:0 8px;min-width:0;line-height:1.6';b.textContent=t;
+    b.onclick=e=>{e.preventDefault();e.stopPropagation();const st=+r.step||1;r.value=Math.min(+r.max,Math.max(+r.min,+r.value+d*(e.shiftKey?5:1)*st));r.oninput({target:r});};return b;};
+  r.before(mk('−',-1));r.after(mk('+',1));
+  const L=r.closest('label');if(L)L.style.cssText+=';display:grid;grid-template-columns:'+(L.closest('#th-logo-ctl')?'7.6em':'8.7em')+' auto 1fr auto 3.2em;align-items:center;gap:4px';}
+let thQT=null;const thPreviewQuick=()=>{clearTimeout(thQT);thQT=setTimeout(()=>{TH.key='';thPreview(true);},90);};
+{const cv=$('#th-prev');cv.tabIndex=0;cv.style.outline='none';
+  cv.addEventListener('keydown',e=>{const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!m)return;e.preventDefault();const s=thCur(),k=e.shiftKey?5:1;if(!TH[s].img)return;
+    if(TH.dmode==='frame'){const a=thAdj(s);thAdjSet(s,{ox:+(a.ox+m[0]*k*.003).toFixed(4),oy:+(a.oy+m[1]*k*.003).toFixed(4)});}
+    else if(!designs.front)return;
+    else if(TH.dmode==='logo'&&thLogoOn(s)){const g=thDes(s);thDesSet(s,{lx:+(g.lx+m[0]*k*.01).toFixed(3),ly:+(g.ly+m[1]*k*.01).toFixed(3)});}
+    else{const g=thDes(s);thDesSet(s,{gx:+(g.gx+m[0]*k*.01).toFixed(3),gy:+(g.gy+m[1]*k*.01).toFixed(3)});}
+    thUI();thPreviewQuick();});
+  cv.addEventListener('wheel',e=>{const s=thCur();if(!TH[s].img)return;e.preventDefault();const up=e.deltaY<0;
+    if(TH.dmode==='frame'){const a=thAdj(s);thAdjSet(s,{z:Math.max(.8,Math.min(1.3,+(a.z+(up?.01:-.01)).toFixed(3)))});}
+    else if(!designs.front)return;
+    else if(TH.dmode==='logo'&&thLogoOn(s)){const g=thDes(s);thDesSet(s,{ls:Math.max(.4,Math.min(2,+(g.ls+(up?.02:-.02)).toFixed(3)))});}
+    else{const g=thDes(s);thDesSet(s,{gs:Math.max(.5,Math.min(1.5,+(g.gs+(up?.01:-.01)).toFixed(3)))});}
+    thUI();thPreviewQuick();},{passive:false});
+  cv.addEventListener('pointerdown',()=>cv.focus());}
 $('#th-greset').onclick=()=>{thDesSet(thCur(),{gs:1,gx:0,gy:0});TH.key='';thUI();thPreview(true);};
 $('#th-up').onclick=()=>$('#th-file').click();
 $('#th-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const s=thCur();try{const im=await fileToImage(f),[w,h]=fitSize(im.naturalWidth,im.naturalHeight,2600);await thSet(s,await canvasBlob(drawScaled(im,w,h),'image/jpeg',.93),true);toast('Thumbnail '+TH_LBL[s].toLowerCase()+' saved.');}catch(err){toast('Couldn\'t read that file.');}};
