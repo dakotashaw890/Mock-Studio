@@ -2848,8 +2848,17 @@ function thAll(){let A=LS.get('thumbadj',{});if(A&&!A.men&&!A.women&&(A.w!=null|
 const thCur=()=>{const A=thAll();return thKey(A.type==='hoodie'?'hoodie':'tee',A.cur==='women'?'women':'men');};
 /* per design (by front design name) and per slot: graphic size and position (relative to the print area) and the shoulder logo */
 const thDesKey=s=>s+'|'+(designs.front?designs.front.name:'');
-function thDes(s){const all=LS.get('thumbdes',{});return {gs:1,gx:0,gy:0,gr:0,logo:true,ls:1,lx:0,ly:0,lt:60,lr:0,...(all[thDesKey(s||thCur())]||{})};}
-function thDesSet(s,patch){const all=LS.get('thumbdes',{});all[thDesKey(s)]={...thDes(s),...patch};LS.set('thumbdes',all);}
+/* shoulder logo size/place/wrap/rotate are per thumbnail slot (same model = same spot), not per design. On/off stays per design. */
+const TH_LK=['ls','lx','ly','lt','lr'],TH_LD={ls:1,lx:0,ly:0,lt:60,lr:0};
+function thLogoGet(s){const A=thAll(),cur=A[s]||{};if(cur.logo)return {...TH_LD,...cur.logo};
+  // first time: carry over what was set per design before (the current design if it was moved, else the last one moved)
+  const all=LS.get('thumbdes',{}),moved=v=>v&&TH_LK.some(k=>v[k]!=null&&v[k]!==TH_LD[k]);let src=all[thDesKey(s)];
+  if(!moved(src)){src=null;for(const [k,v] of Object.entries(all))if(k.startsWith(s+'|')&&moved(v))src=v;}
+  const lg={...TH_LD};if(src)for(const k of TH_LK)if(src[k]!=null)lg[k]=src[k];A[s]={...cur,logo:lg};LS.set('thumbadj',A);return lg;}
+function thDes(s){s=s||thCur();const all=LS.get('thumbdes',{}),d=all[thDesKey(s)]||{},o={gs:1,gx:0,gy:0,gr:0,logo:true,...d};for(const k of TH_LK)delete o[k];return {...o,...thLogoGet(s)};}
+function thDesSet(s,patch){const lp={},dp={};for(const [k,v] of Object.entries(patch))(TH_LK.includes(k)?lp:dp)[k]=v;
+  if(Object.keys(lp).length){const A=thAll(),lg={...thLogoGet(s),...lp};A[s]={...(A[s]||{}),logo:lg};LS.set('thumbadj',A);}
+  if(Object.keys(dp).length){const all=LS.get('thumbdes',{}),cur={...(all[thDesKey(s)]||{})};for(const k of TH_LK)delete cur[k];all[thDesKey(s)]={...cur,...dp};LS.set('thumbdes',all);}}
 function thAdj(s){return {w:1,dy:0,z:1,ox:0,oy:0,...(thAll()[s||thCur()]||{})};}
 function thAdjSet(s,patch){const A=thAll();A[s]={...thAdj(s),...patch};LS.set('thumbadj',A);}
 /* find the shirt on its background: rows of dark pixels give the top (shoulders/collar) and hem; the run under the armpits gives the body width */
