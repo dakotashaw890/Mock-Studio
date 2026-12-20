@@ -290,7 +290,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           <label class="fsel">View<select id="f-view"><option value="strip">Strip</option><option value="grid">Grid preview</option></select></label>
         </div>
         <div style="margin-bottom:8px">
-          <div class="row small" id="sel-ctl"><button class="pill" id="sel-all" title="Tick every photo in this list">Select all</button><button class="pill" id="sel-none" title="Untick every photo in this list">Clear</button><button class="pill" id="sel-only" title="Show only ticked photos">Selected only</button></div>
+          <div class="row small" id="sel-ctl"><button class="pill" id="sel-all" title="Tick every photo in this list">Select all</button><button class="pill" id="sel-none" title="Untick every photo in this list">Unselect all</button><button class="pill" id="sel-only" title="Show every ticked photo, ignoring Type / Gender / Angle">Selected only</button><button class="pill" id="f-clear" title="Set Type, Gender and Angle back to All / Any">Clear filters</button></div>
         </div>
         <div class="row small" id="col-note" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><span id="col-note-t" class="muted"></span><button class="small" id="col-note-all" title="Back to the original black photos">Show all photos</button></div>
         <div class="thumbs" id="thumbs"></div>
@@ -1527,7 +1527,8 @@ function faceDir(t){if(viewOf(t)==='back')return 'behind';return t.dirOv||autoDi
 function autoDir(t){const f=t.facing||(t.builtin?t._facing:null);if(f==='left'||f==='right')return f;const m=/turned (left|right)/i.exec(t.name||'');if(m)return m[1].toLowerCase();return viewOf(t)==='front'?'straight':null;}
 function dirMatch(t,d){return d==='all'||faceDir(t)===d;}
 let selOnly=false;
-function shownAll(){return baseShown().filter(t=>!selOnly||!excluded.has(t.id));}
+// Selected only shows every ticked photo, whatever Type / Gender / Angle say
+function shownAll(){return selOnly?templates.filter(t=>!excluded.has(t.id)):baseShown();}
 // a shirt color only shows photos that have a real AI photo in it; black is the original photo
 const aiIn=(t,hex)=>!hex||hasColor(t.id,hex);
 function shown(){if(GPE.on)return GPE.vts;const hex=shirtHex();return shownAll().filter(t=>aiIn(t,hex));}
@@ -2275,7 +2276,12 @@ function selChanged(){LS.set('excluded',[...excluded]);if(selOnly)studioFilterCh
 $('#sel-all').onclick=()=>{(GPE.on?shown():baseShown()).forEach(t=>excluded.delete(t.id));selChanged();};
 $('#sel-none').onclick=()=>{shown().forEach(t=>excluded.add(t.id));selChanged();};
 $('#col-note-all').onclick=()=>setShirt('','Black');
-$('#sel-only').onclick=()=>{selOnly=!selOnly;$('#sel-only').classList.toggle('on',selOnly);studioFilterChanged();};
+$('#sel-only').onclick=()=>{selOnly=!selOnly;$('#sel-only').classList.toggle('on',selOnly);fltUI();studioFilterChanged();};
+/* Type / Gender / Angle are dimmed while Selected only is on (they don't apply then); Clear filters shows only when one is set */
+function fltUI(){const set=typeFilter!=='all'||kindFilter!=='all'||dirFilter!=='all';$('#f-clear').style.display=set?'':'none';
+  for(const id of ['f-type','f-gender','f-angle']){const l=$('#'+id).closest('label');if(l.dataset.t0==null)l.dataset.t0=l.title||'';l.style.opacity=selOnly?.45:'';l.title=selOnly?'Ignored while Selected only is on':l.dataset.t0;}}
+$('#f-clear').onclick=()=>{typeFilter=kindFilter=dirFilter='all';$('#f-type').value=$('#f-gender').value=$('#f-angle').value='all';fltUI();studioFilterChanged();};
+setTimeout(fltUI,0);
 
 
 
@@ -3880,7 +3886,7 @@ function go(tab){if(tab==='group'){if(GPE.on){const gid=GPE.gid;gpeExit().then((
   if(tab==='studio'){scheduleRender();requestAnimationFrame(sizePanes);}}
 $$('nav button').forEach(b=>b.onclick=()=>{if(editMode&&b.dataset.tab!=='studio')cancelEdit();go(b.dataset.tab);});
 $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
-function studioFilterChanged(){const s=shown();if(s.length&&!s.some(t=>t.id===curId)){if(editMode)cancelEdit();curId=s[0].id;scheduleRender();}renderThumbs();if(gridOn)renderGrid();try{updateDlCount();}catch(e){}}
+function studioFilterChanged(){try{fltUI();}catch(e){}const s=shown();if(s.length&&!s.some(t=>t.id===curId)){if(editMode)cancelEdit();curId=s[0].id;scheduleRender();}renderThumbs();if(gridOn)renderGrid();try{updateDlCount();}catch(e){}}
 $('#f-gender').onchange=e=>{kindFilter=e.target.value;studioFilterChanged();};
 $('#f-angle').onchange=e=>{dirFilter=e.target.value;studioFilterChanged();};
 $('#f-type').onchange=e=>{typeFilter=e.target.value;studioFilterChanged();};
