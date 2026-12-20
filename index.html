@@ -282,7 +282,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
       </div>
       <div id="splitT" title="Drag to resize · double-click to reset"></div>
       <div class="card" id="mp-card">
-        <h2 style="margin:0 0 8px">Model photos</h2>
+        <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap;margin:0 0 8px"><h2 style="margin:0">Model photos</h2><button class="pill" id="f-clear" title="Set Type, Gender and Angle back to All / Any" style="flex:0 0 auto;white-space:nowrap">Clear filters</button></div>
         <div class="row fsel-row" id="kind-filter">
           <label class="fsel">Type<select id="f-type"><option value="all">All</option><option value="tee">T-shirt</option><option value="hoodie">Hoodie</option><option value="longsleeve">Long sleeve</option><option value="headwear">Headwear</option><option value="tank">Tank top</option></select></label>
           <label class="fsel">Gender<select id="f-gender"><option value="all">All</option><option value="men">Men</option><option value="women">Women</option></select></label>
@@ -290,7 +290,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           <label class="fsel">View<select id="f-view"><option value="strip">Strip</option><option value="grid">Grid preview</option></select></label>
         </div>
         <div style="margin-bottom:8px">
-          <div class="row small" id="sel-ctl"><button class="pill" id="sel-all" title="Tick every photo in this list">Select all</button><button class="pill" id="sel-none" title="Untick every photo in this list">Unselect all</button><button class="pill" id="sel-only" title="Show every ticked photo, ignoring Type / Gender / Angle">Selected only</button><button class="pill" id="f-clear" title="Set Type, Gender and Angle back to All / Any">Clear filters</button></div>
+          <div class="row small" id="sel-ctl"><button class="pill" id="sel-all" title="Tick every photo in this list">Select all</button><button class="pill" id="sel-none" title="Untick every photo in this list">Unselect all</button><button class="pill" id="sel-only" title="Show every ticked photo, ignoring Type / Gender / Angle">Selected only</button></div>
         </div>
         <div class="row small" id="col-note" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><span id="col-note-t" class="muted"></span><button class="small" id="col-note-all" title="Back to the original black photos">Show all photos</button></div>
         <div class="thumbs" id="thumbs"></div>
