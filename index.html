@@ -2757,12 +2757,18 @@ async function saveFile(filename,data){
   try{const u=URL.createObjectURL(data);const l=document.createElement('a');l.href=u;l.download=filename;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);}
   catch(e){toast('Couldn\'t save the file.');}
 }
-/* ---------- hoodie size chart: added to every download that includes a hoodie photo (brand/hoodie-size-chart-ss4500.png) ---------- */
-const HOODIE_CHART='brand/hoodie-size-chart-ss4500.png';let hoodieChartBlob=null;
-async function hoodieChart(){if(!hoodieChartBlob){const r=await fetch(HOODIE_CHART,{cache:'no-cache'});if(!r.ok)throw new Error('chart '+r.status);hoodieChartBlob=await r.blob();}return hoodieChartBlob;}
+/* ---------- size charts: added to mockup-set downloads by item type (hoodie photos -> SS4500 chart, tee photos -> 3001 chart).
+   A single-color Download this photo stays a plain JPG for tees; a hoodie one becomes a zip so the chart can ride along. ---------- */
+const SIZE_CHARTS={hoodie:{path:'brand/hoodie-size-chart-ss4500.png',name:'Hoodie Size Chart.png',num:'hoodie-size-chart'},tee:{path:'brand/tee-size-chart-3001.png',name:'Tee Size Chart.png',num:'tee-size-chart'}};
+const chartBlobs={};
+async function chartBlob(k){if(!chartBlobs[k]){const r=await fetch(SIZE_CHARTS[k].path,{cache:'no-cache'});if(!r.ok)throw new Error('chart '+r.status);chartBlobs[k]=await r.blob();}return chartBlobs[k];}
 const hasHoodie=list=>list.some(t=>t&&kindOf(t)==='hoodie');
-async function addHoodieChart(zip,folder,list,name){if(!hasHoodie(list))return 0;
-  try{zip.file(zipName(zip,folder+(name||'Hoodie Size Chart.png')),await hoodieChart());return 1;}catch(e){toast('Mockups saved, but the hoodie size chart couldn\'t be added.',5000);return 0;}}
+const chartKinds=list=>Object.keys(SIZE_CHARTS).filter(k=>list.some(t=>t&&kindOf(t)===k));
+// num: listing kits number the charts after the last image (e.g. 11-tee-size-chart.png); returns how many were added
+async function addSizeCharts(zip,folder,list,num){let n=0;
+  for(const k of chartKinds(list)){const c=SIZE_CHARTS[k];
+    try{zip.file(zipName(zip,folder+(num?String(num+n).padStart(2,'0')+'-'+c.num+'.png':c.name)),await chartBlob(k));n++;}catch(e){toast('Mockups saved, but the '+k+' size chart couldn\'t be added.',5000);}}
+  return n;}
 const busy=on=>{$('#busy').style.display=on?'block':'none';$('#btn-dl').disabled=$('#btn-dl-all').disabled=on;};
 /* ---------- export colors: pick which shirt colors to export; each photo renders once per color ---------- */
 let XC=null; // selected hexes ('' = black / original photo); null = just the current color
@@ -2788,7 +2794,7 @@ $('#btn-dl').onclick=async()=>{
   busy(true);expBegin();try{if(cols.length<2&&!hasHoodie([t])){const b=await renderFull(t);await saveFile(outName(t)+sizeTag()+'.jpg',b);}
     else{if(!window.JSZip){toast('Zip tool didn\'t load.');return;}const zip=new JSZip();let n=0;
       for(const hex of cols){$('#busy').textContent='Color '+(++n)+' of '+cols.length+'…';await withColor(hex,async()=>{const b=await renderFull(t);zip.file(zipName(zip,'mockups/'+outName(t)+sizeTag()+'.jpg'),b);});}
-      await addHoodieChart(zip,'mockups/',[t]);
+      await addSizeCharts(zip,'mockups/',[t]);
       $('#busy').textContent='Zipping…';await saveFile(cols.length<2?safeName(outName(t))+'.zip':outName(t).replace(/ - [^-]*$/,'')+'-colors.zip',await zip.generateAsync({type:'blob'}));}
     await expBump(expTake());}
   catch(e){toast('Export failed.');}finally{EXPC=null;$('#busy').textContent='Rendering…';busy(false);}
@@ -2809,7 +2815,7 @@ $('#btn-dl-all').onclick=async()=>{
         try{$('#busy').textContent='Rendering '+TH_LBL[ts].toLowerCase()+' thumbnail…';
           zip.file(zipName(zip,'mockups/'+fitName(title,['Thumbnail',...thParts(ts),'Black'])+'.jpg'),await canvasBlob(thCrop(thCompose(ts,2600),thAdj(ts),2000),'image/jpeg',.92));}catch(e){toast('Mockups saved, but a thumbnail couldn\'t be added.',5000);}}
       if(miss.length)toast('No thumbnail '+miss.join(' / ')+' yet, so that thumbnail was skipped.',5000);}
-    await addHoodieChart(zip,'mockups/',list);
+    await addSizeCharts(zip,'mockups/',list);
     $('#busy').textContent='Zipping…';const z=await zip.generateAsync({type:'blob'});
     await saveFile(safeName(baseName())+'-mockups.zip',z);await expBump(expTake());
   }catch(e){toast('Export failed.');}finally{EXPC=null;$('#busy').textContent='Rendering…';busy(false);}
@@ -3011,7 +3017,7 @@ async function renderListingColors(zip,folder,label){const cols=xcList();if(cols
 async function renderListing(zip,folder,label){const steps=listingSteps();if(!steps)throw new Error('Pick a front photo first.');let n=0;
   for(const [t,k,lab] of steps){n++;$('#busy').textContent=(label?label+' · ':'')+'image '+n+' of '+steps.length+'…';const b=await renderFull(t,k);
     zip.file(folder+String(n).padStart(2,'0')+'-'+lab+'-'+safeName(t.name)+'.jpg',b);await new Promise(r=>setTimeout(r,0));}
-  return steps.length+await addHoodieChart(zip,folder,steps.map(s=>s[0]),String(n+1).padStart(2,'0')+'-hoodie-size-chart.png');}
+  return steps.length+await addSizeCharts(zip,folder,steps.map(s=>s[0]),n+1);}
 
 /* ---------- batch designs ---------- */
 let batchFiles=[];
@@ -3034,7 +3040,7 @@ $('#btn-batch').onclick=async()=>{
       const folder=zipName(zip,safeName(f.name.replace(/\.[^.]+$/,''))+'/');
       for(const t of [...fronts,...sleeves]){$('#busy').textContent='Rendering '+(++n)+' of '+total+'…';
         const b=await renderFull(t);zip.file(zipName(zip,folder+fitName(f.name.replace(/\.[^.]+$/,''),[t.name])+sizeTag()+'.jpg'),b);await new Promise(r=>setTimeout(r,0));}
-      await addHoodieChart(zip,folder,[...fronts,...sleeves]);
+      await addSizeCharts(zip,folder,[...fronts,...sleeves]);
       bumps.push(expTake());
     }
     $('#busy').textContent='Zipping…';const z=await zip.generateAsync({type:'blob'});await saveFile('mockups-batch.zip',z);EXPC=null;for(const ids of bumps)await expBump(ids);
