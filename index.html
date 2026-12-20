@@ -663,7 +663,7 @@ const DEFAULTS = {size:.85, y:.04, x:0, fold:.45, shade:.75, opacity:.94};
 let memoryMode=false;
 var colorUrls=new Map(),colorImgCache=new Map();const colKey=(id,hex)=>id+'|'+hex;
 var CQ=window.CQ={list:[],run:false,cur:null,curJob:null,done:0,fail:0,err:'',cancel:false,paused:false,restored:false};
-let templates=[],poseTemplates=[]; let curId=null; let kindFilter='all',dirFilter='all',typeFilter='all';
+let templates=[],poseTemplates=[]; let curId=null; const FILT0=(()=>{try{return JSON.parse(localStorage.getItem('ms_filt')||'{}')||{};}catch(e){return {};}})();let kindFilter=FILT0.gender||'all',dirFilter=FILT0.angle||'all',typeFilter=FILT0.type||'all';
 const imgCache=new Map(), packCache=new Map(), localImgs=new Map(), colorPacks=new Map(), maskImgs=new Map();
 let design=null; // active slot's design
 const designs={front:null,left:null,right:null,back:null};
@@ -1489,9 +1489,23 @@ async function fitBack(t,p){const A=p.w/p.h,men=(t.sex||t.group)==='men',areaIn=
 async function ensureFitAll(list){for(const t of list)await ensureFit(t);}
 
 /* ---------- templates: storage ---------- */
-const SYNC_KEY=k=>/^(thumbadj|thumbdes|ov|turns|quads|names|hidden|excluded|ts|wm|wmimg|shirt|pfcolors|sidefront|sidechest|turned|approved|unhid|crop|cropdef|drawn|occ|occoff|occline|segdone|place_.+)$/.test(k);
-const LS={get(k,d){try{const v=localStorage.getItem('ms_'+k);return v?JSON.parse(v):d;}catch(e){return d;}},
-  set(k,v){try{localStorage.setItem('ms_'+k,JSON.stringify(v));if(SYNC_KEY(k)){const m=syncMeta();m[k]=Date.now();localStorage.setItem('ms__meta',JSON.stringify(m));cloudQueue();}}catch(e){}}};
+const SYNC_KEY=k=>/^(thumbadj|thumbdes|ov|turns|quads|names|hidden|ts|wm|wmimg|shirt|pfcolors|sidefront|sidechest|turned|approved|unhid|crop|cropdef|drawn|occ|occoff|occline|segdone|place_.+)$/.test(k);
+/* the hide-brush data (occ) grew past the browser's ~5 MB localStorage limit, so every later save failed silently
+   (photo selection, filters, settings). Big keys now live in IndexedDB with an in-memory copy; localStorage keeps the small ones. */
+const BIGK=new Set(['occ']),BIG={};let BIGREADY=null,lsFullWarned=false;
+for(const k of BIGK){try{const raw=localStorage.getItem('ms_'+k);if(raw)BIG[k]=JSON.parse(raw);}catch(e){}}
+function bigDb(){return new Promise((res,rej)=>{const q=indexedDB.open('ms_big',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
+async function bigPut(k,v){const db=await bigDb();await new Promise((res,rej)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});db.close();}
+const bigT={};function bigSave(k){clearTimeout(bigT[k]);bigT[k]=setTimeout(()=>bigPut(k,BIG[k]).catch(e=>console.warn('save',k,e)),300);}
+BIGREADY=(async()=>{try{const db=await bigDb();for(const k of BIGK){if(BIG[k]!==undefined){db.close();await bigPut(k,BIG[k]);localStorage.removeItem('ms_'+k);continue;} // move it out of localStorage once
+      const v=await new Promise(res=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined);});if(v!==undefined&&BIG[k]===undefined)BIG[k]=v;}try{db.close();}catch(e){}}
+  catch(e){console.warn('big storage',e);}
+  setTimeout(()=>{try{occBr.clear();scheduleRender();renderThumbs();if(gridOn)scheduleGrid();}catch(e){}},0);})();
+function rawSet(k,v){if(BIGK.has(k)){BIG[k]=v;bigSave(k);return;}localStorage.setItem('ms_'+k,JSON.stringify(v));}
+function lsFull(){if(lsFullWarned)return;lsFullWarned=true;try{toast('This browser\'s storage is full, so a setting couldn\'t be saved. Tell Claude.',8000);}catch(e){}}
+const LS={get(k,d){if(BIGK.has(k))return BIG[k]!==undefined?BIG[k]:d;try{const v=localStorage.getItem('ms_'+k);return v?JSON.parse(v):d;}catch(e){return d;}},
+  set(k,v){try{rawSet(k,v);}catch(e){lsFull();return;}
+    if(SYNC_KEY(k)){try{const m=syncMeta();m[k]=Date.now();localStorage.setItem('ms__meta',JSON.stringify(m));}catch(e){lsFull();}cloudQueue();}}};
 function syncMeta(){try{return JSON.parse(localStorage.getItem('ms__meta')||'{}');}catch(e){return {};}}
 let idb=null;
 function openIDB(name,store,key){name=name||'mockup-studio';store=store||'templates';key=key||'id';
@@ -1526,7 +1540,7 @@ function faceDir(t){if(viewOf(t)==='back')return 'behind';return t.dirOv||autoDi
    detection runs when a photo is first opened and calls a slight shoulder turn left/right, so straight uploads jumped out of the Straight filter as you clicked them */
 function autoDir(t){const f=t.facing||(t.builtin?t._facing:null);if(f==='left'||f==='right')return f;const m=/turned (left|right)/i.exec(t.name||'');if(m)return m[1].toLowerCase();return viewOf(t)==='front'?'straight':null;}
 function dirMatch(t,d){return d==='all'||faceDir(t)===d;}
-let selOnly=false;
+let selOnly=!!FILT0.selOnly;
 // Selected only shows every ticked photo, whatever Type / Gender / Angle say
 function shownAll(){return selOnly?templates.filter(t=>!excluded.has(t.id)):baseShown();}
 // a shirt color only shows photos that have a real AI photo in it; black is the original photo
@@ -2279,7 +2293,7 @@ $('#sel-none').onclick=()=>{shown().forEach(t=>excluded.add(t.id));selChanged();
 $('#col-note-all').onclick=()=>setShirt('','Black');
 $('#sel-only').onclick=()=>{selOnly=!selOnly;$('#sel-only').classList.toggle('on',selOnly);fltUI();studioFilterChanged();};
 /* Type / Gender / Angle are dimmed while Selected only is on (they don't apply then); Clear filters shows only when one is set */
-function fltUI(){const set=typeFilter!=='all'||kindFilter!=='all'||dirFilter!=='all';$('#f-clear').style.display=set?'':'none';
+function fltUI(){$('#f-type').value=typeFilter;$('#f-gender').value=kindFilter;$('#f-angle').value=dirFilter;$('#sel-only').classList.toggle('on',selOnly);LS.set('filt',{type:typeFilter,gender:kindFilter,angle:dirFilter,selOnly});const set=typeFilter!=='all'||kindFilter!=='all'||dirFilter!=='all';$('#f-clear').style.display=set?'':'none';
   for(const id of ['f-type','f-gender','f-angle']){const l=$('#'+id).closest('label');if(l.dataset.t0==null)l.dataset.t0=l.title||'';l.style.opacity=selOnly?.45:'';l.title=selOnly?'Ignored while Selected only is on':l.dataset.t0;}}
 $('#f-clear').onclick=()=>{typeFilter=kindFilter=dirFilter='all';$('#f-type').value=$('#f-gender').value=$('#f-angle').value='all';fltUI();studioFilterChanged();};
 setTimeout(fltUI,0);
@@ -3396,7 +3410,8 @@ function upUI(){const el=$('#sync-up');if(!el)return;const b=$('#acct-btn');cons
   el.classList.toggle('bad',bad);if(b)b.classList.toggle('syncbad',bad);}
 function syncUI(){upUI();const el=$('#sync-st');if(!el)return;el.textContent=!CS.uid?'':CS.state==='saving'?'Saving to your account…':CS.state==='error'?'Couldn\'t reach your account. Changes are kept here and will save when it reconnects.':'✓ Adjustments saved to your account';}
 function cloudSnapshot(){const m=syncMeta(),d={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k||!k.startsWith('ms_')||k==='ms__meta')continue;const kk=k.slice(3);if(!SYNC_KEY(kk))continue;
-  let v;try{v=JSON.parse(localStorage.getItem(k));}catch(e){continue;}d[kk]={v,t:m[kk]||1};}return d;}
+  let v;try{v=JSON.parse(localStorage.getItem(k));}catch(e){continue;}d[kk]={v,t:m[kk]||1};}
+  for(const k of BIGK)if(BIG[k]!==undefined&&SYNC_KEY(k))d[k]={v:BIG[k],t:m[k]||1};return d;}
 function cloudQueue(){if(!CS.uid)return;clearTimeout(CS.timer);CS.state='saving';syncUI();CS.timer=setTimeout(cloudPush,1500);}
 async function cloudPush(){if(!CS.uid||!sb)return;if(CS.busy){CS.again=true;return;}CS.busy=true;
   try{const {error}=await sb.from('user_settings').upsert({user_id:CS.uid,data:cloudSnapshot(),updated_at:new Date().toISOString()});CS.state=error?'error':'ok';}
@@ -3404,21 +3419,20 @@ async function cloudPush(){if(!CS.uid||!sb)return;if(CS.busy){CS.again=true;retu
 async function cloudPull(){if(!CS.uid||!sb)return;CS.lastPull=Date.now();
   const {data,error}=await sb.from('user_settings').select('data').maybeSingle();if(error){CS.state='error';syncUI();return;}
   const cloud=(data&&data.data)||{},local=cloudSnapshot(),m=syncMeta();let changed=false,needPush=false;
-  for(const k of new Set([...Object.keys(cloud),...Object.keys(local)])){const c=cloud[k],l=local[k];
+  for(const k of new Set([...Object.keys(cloud),...Object.keys(local)])){if(!SYNC_KEY(k))continue;const c=cloud[k],l=local[k];
     // per-photo maps merge photo by photo, so a newer save from another computer can't erase setups made here
     const MAPK=/^(ov|approved|occ|occoff|occline|sidefront|sidechest|turned|crop|drawn)$/.test(k)&&c&&l&&c.v&&l.v&&typeof c.v==='object'&&typeof l.v==='object'&&!Array.isArray(c.v);
-    if(MAPK){const mv={...l.v,...c.v};if(JSON.stringify(mv)!==JSON.stringify(l.v)){localStorage.setItem('ms_'+k,JSON.stringify(mv));changed=true;}m[k]=Math.max(c.t,l.t);if(JSON.stringify(mv)!==JSON.stringify(c.v))needPush=true;}
-    else if(c&&(!l||c.t>=l.t)){if(!l||JSON.stringify(c.v)!==JSON.stringify(l.v)){localStorage.setItem('ms_'+k,JSON.stringify(c.v));changed=true;}m[k]=c.t;}
+    if(MAPK){const mv={...l.v,...c.v};if(JSON.stringify(mv)!==JSON.stringify(l.v)){try{rawSet(k,mv);changed=true;}catch(e){lsFull();}}m[k]=Math.max(c.t,l.t);if(JSON.stringify(mv)!==JSON.stringify(c.v))needPush=true;}
+    else if(c&&(!l||c.t>=l.t)){if(!l||JSON.stringify(c.v)!==JSON.stringify(l.v)){try{rawSet(k,c.v);changed=true;}catch(e){lsFull();}}m[k]=c.t;}
     else if(l)needPush=true;}
-  localStorage.setItem('ms__meta',JSON.stringify(m));
+  try{localStorage.setItem('ms__meta',JSON.stringify(m));}catch(e){lsFull();}
   if(changed)await applyCloudState();
   if(needPush)cloudQueue();else{CS.state='ok';syncUI();}}
 async function applyCloudState(){OVM=null;SHIRT=null;colorPacks.clear();smallPacks.clear();shirtUI();fitRes.clear();Object.assign(TS,LS.get('ts',{}));
-  excluded.clear();for(const id of LS.get('excluded',[]))excluded.add(id);
-  Object.assign(WM,LS.get('wm',{}));const wi=LS.get('wmimg',null);WM.img=wi?await loadImage(wi).catch(()=>null):null;wmUI();
+    Object.assign(WM,LS.get('wm',{}));const wi=LS.get('wmimg',null);WM.img=wi?await loadImage(wi).catch(()=>null):null;wmUI();
   await reload();for(const v of ['front','left','right','back'])if(designs[v])loadPlacement(v);bindSlot(slot);syncSliders();tsUI();renderThumbs();scheduleRender();scheduleGrid();}
 async function cloudLogin(ses){const uid=ses&&ses.user?ses.user.id:null;if(uid===CS.uid)return;CS.uid=uid;if(!uid){CS.state='off';syncUI();return;}
-  try{await cloudPull();}catch(e){CS.state='error';syncUI();}
+  try{await BIGREADY;await cloudPull();}catch(e){CS.state='error';syncUI();}
   colCloudList();mdlSync();gpSync();}
 
 /* ---------- real shirt colors: ComfyUI repaints the shirt; photos sync to the account ---------- */
