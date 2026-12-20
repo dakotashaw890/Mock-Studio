@@ -3406,7 +3406,7 @@ function syncNote(ok,e){if(ok)SY.ok++;else{if(e&&e._counted)return;if(e&&typeof 
 function upUI(){const el=$('#sync-up');if(!el)return;const b=$('#acct-btn');const bad=SY.fail>0;
   if(!CS.uid){el.textContent='';el.classList.remove('bad');if(b)b.classList.remove('syncbad');return;}
   const n=x=>x==null?'…':x.toLocaleString();
-  el.textContent=`In your account: ${n(SY.photos)} photos, ${n(SY.colors)} AI colors.`+(SY.nofile&&!SY.busy?` ${SY.nofile} photo${SY.nofile===1?' is':'s are'} missing the image file. Open the site on the computer that added ${SY.nofile===1?'it':'them'} to upload.`:'')+(SY.busy?` Uploading ${SY.busy}…`:'')+(bad?` ⚠ ${SY.fail} upload${SY.fail===1?'':'s'} failed this session (${SY.err}).`:'');
+  el.textContent=`In your account: ${n(SY.photos)} photos, ${n(SY.colors)} AI colors.`+(SY.nofile&&!SY.busy?` ${SY.nofile} photo${SY.nofile===1?' is':'s are'} missing the image file. Open the site on the computer that added ${SY.nofile===1?'it':'them'} to upload.`:'')+(SY.busy?` Uploading ${SY.busy}…`:'')+(SY.down?` Downloading AI colors to this computer: ${SY.down.done.toLocaleString()} of ${SY.down.total.toLocaleString()}…`:'')+(bad?` ⚠ ${SY.fail} upload${SY.fail===1?'':'s'} failed this session (${SY.err}).`:'');
   el.classList.toggle('bad',bad);if(b)b.classList.toggle('syncbad',bad);}
 function syncUI(){upUI();const el=$('#sync-st');if(!el)return;el.textContent=!CS.uid?'':CS.state==='saving'?'Saving to your account…':CS.state==='error'?'Couldn\'t reach your account. Changes are kept here and will save when it reconnects.':'✓ Adjustments saved to your account';}
 function cloudSnapshot(){const m=syncMeta(),d={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k||!k.startsWith('ms_')||k==='ms__meta')continue;const kk=k.slice(3);if(!SYNC_KEY(kk))continue;
@@ -3666,7 +3666,13 @@ async function mdlSync(){if(!CS.uid||!sb||memoryMode||!idb)return;if(MS.busy){MS
       else{LS.set('mdlkeep',[...keep,...ask.map(l=>l.id)]);for(const l of ask)await mdlPush(l,true);}}
     const {data:crows,error:cerr}=await sbAll(()=>sb.from('model_colors').select('model_id,hex,path').order('model_id').order('hex'));if(cerr)throw cerr;const del=new Set(rows.filter(r=>r.deleted).map(r=>r.id));SY.colors=crows.filter(c=>!del.has(c.model_id)).length;upUI();const lc=(await colTx('readonly',st=>st.getAll()).catch(()=>[]))||[];
     const lk=new Set(lc.map(c=>c.k)),rk=new Set((crows||[]).map(c=>colKey(c.model_id,c.hex)));cloudCols.clear();for(const k of rk)cloudCols.add(k);
-    for(const c of crows||[]){if(lk.has(colKey(c.model_id,c.hex))||del.has(c.model_id))continue;const {data:b,error:e}=await sb.storage.from('models').download(c.path);if(e||!b)continue;await colPut(c.model_id,c.hex,b,false);changed=true;}
+    // AI colors missing on this computer (new browser, or site data cleared): 6 downloads at a time, progress in the Account menu,
+    // and they show up as they arrive instead of only after the last one
+    const need=(crows||[]).filter(c=>!lk.has(colKey(c.model_id,c.hex))&&!del.has(c.model_id));
+    if(need.length){SY.down={done:0,total:need.length};upUI();let next=0,since=0;
+      const worker=async()=>{while(next<need.length){const c=need[next++];try{const {data:b,error:e}=await sb.storage.from('models').download(c.path);if(!e&&b){await colPut(c.model_id,c.hex,b,false);changed=true;}}catch(e){}
+          SY.down.done++;upUI();if(++since>=40){since=0;try{shirtUI();scheduleGrid();renderThumbs();}catch(e){}}}};
+      await Promise.all(Array.from({length:6},worker));SY.down=null;upUI();}
     for(const c of lc)if(!rk.has(c.k))await colPush(c);
   }catch(e){syncNote(false,e);}
   finally{MS.busy=false;if(changed){await reload();colorPacks.clear();smallPacks.clear();shirtUI();scheduleRender();scheduleGrid();}else{const n=$('#mp-trash-n'),c=trashList().length;if(n&&n.textContent!==(c?' '+c:''))renderList();}if(MS.again){MS.again=false;mdlSync();}}}
