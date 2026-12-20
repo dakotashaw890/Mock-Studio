@@ -1437,7 +1437,7 @@ async function ensureFit(t){
         }
         FIT_MASK=fm;try{r=fitFront(t,p);}finally{FIT_MASK=null;}r.quad=t.quad;r.chestTurn=t.chestTurn;if(t._turnLay)r.areaIn=t.areaIn;
         // turned photo: print the sleeve facing the camera (placed from the arm itself, outer side toward the camera), skip the one behind the body
-        if(!t.builtin&&fm){const pr=await poseOf(t),lm=pr&&pr.poseLandmarks,fc=lm?facingOf(t,lm):null;
+        if(!t.builtin&&fm&&faceDir(t)!=='straight'){const pr=await poseOf(t),lm=pr&&pr.poseLandmarks,fc=lm?facingOf(t,lm):null; // a Straight photo keeps both sleeves, even if the shoulders read slightly turned
           if(fc){const near=fc,far=fc==='right'?'left':'right',q=(t._turnLay&&t._turnLay.sleeve)||turnedSleeveQuad(lm,near,fm,p.w/p.h,p);r.sleeves=r.sleeves||{};
             if(q)r.sleeves[near]={quad:q,conf:'ok',turn:0};r.sleeves[far]=null;r.farHide={[far]:true};r.facing=fc;}}
         // generated photos: a fitted sleeve whose outer side isn't on the sleeve's real outer edge falls back to the arm-based box
@@ -1453,7 +1453,7 @@ async function ensureFit(t){
       else r={side:fitSide(t,p)};
       fitRes.set(t.id,r);}
     else if(viewOf(t)==='front'&&r.quad&&!isManual(t,'front')){t.quad=r.quad;t.chestTurn=r.chestTurn;}
-    t.fit={};t._farHide=r.farHide||t.farHide||null;t._facing=r.facing||t.facing||null;
+    t.fit={};const stF=faceDir(t)==='straight';t._farHide=stF?null:(r.farHide||t.farHide||null);t._facing=stF?(t.facing||null):(r.facing||t.facing||null);
     if(viewOf(t)==='back'){const f=r.back||{};const man=isManual(t,'back');t.fit.back=man?'manual':f.conf||'low';
       if(!man&&f.quad){t.quad=f.quad;if(f.areaIn&&!t.builtin)t.areaIn=f.areaIn;}t.sleeves={};}
     else if(viewOf(t)==='front'){
@@ -1629,7 +1629,7 @@ async function renameTemplate(t,name){
 const DIR_LAB={left:'Angle left',straight:'Straight',right:'Angle right',behind:'Behind'};
 // per-photo angle. Straight / Left / Right only change the filters (print areas follow the detected turn).
 // Behind turns the photo into a back photo (gets the Back design and a back print area); switching away turns it back into a front photo.
-async function setDirOv(t,v){v=v||null;const wasBack=viewOf(t)==='back',toBack=v==='behind';
+async function setDirOv(t,v){v=v||null;const wasBack=viewOf(t)==='back',toBack=v==='behind',wasSt=faceDir(t)==='straight';
   if(toBack&&t.builtin){toast('Built-in photos are front photos.');return;}
   const patch={};
   if(toBack!==wasBack){t.view=toBack?'back':'front';patch.view=t.view;fitRes.delete(t.id);t._fitted=false;t.sleeves=toBack?{}:(t.sleeves||{});patch.sleeves=t.sleeves;
@@ -1638,7 +1638,8 @@ async function setDirOv(t,v){v=v||null;const wasBack=viewOf(t)==='back',toBack=v
   if(t.builtin){const o=LS.get('dirOv',{});if(v)o[t.id]=v;else delete o[t.id];LS.set('dirOv',o);}
   else if(!memoryMode)await tplPatch(t.id,patch);
   else{const m=memMine.find(x=>x.id===t.id);if(m)Object.assign(m,patch);}
-  if(toBack!==wasBack){if(curT()===t){setSlot(toBack?'back':'front');}await ensureFit(t);scheduleRender();}}
+  if(toBack!==wasBack){if(curT()===t){setSlot(toBack?'back':'front');}await ensureFit(t);scheduleRender();}
+  else if(!toBack&&wasSt!==(faceDir(t)==='straight')){fitRes.delete(t.id);t._fitted=false;await ensureFit(t);scheduleRender();}} // Straight keeps both sleeves; turned hides the far one
 function fillDirSel(sel,t){sel.textContent='';const a=viewOf(t)==='back'?null:autoDir(t);
   const opts=[['','Auto'+(a?' ('+DIR_LAB[a]+')':'')],['straight',DIR_LAB.straight],['left',DIR_LAB.left],['right',DIR_LAB.right]];if(!t.builtin)opts.push(['behind',DIR_LAB.behind]);
   for(const [v,l] of opts){const o=document.createElement('option');o.value=v;o.textContent='Angle: '+l;sel.append(o);}
