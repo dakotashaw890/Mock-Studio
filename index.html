@@ -1453,7 +1453,7 @@ async function ensureFit(t){
       else r={side:fitSide(t,p)};
       fitRes.set(t.id,r);}
     else if(viewOf(t)==='front'&&r.quad&&!isManual(t,'front')){t.quad=r.quad;t.chestTurn=r.chestTurn;}
-    t.fit={};const stF=faceDir(t)==='straight';t._farHide=stF?null:(r.farHide||t.farHide||null);t._facing=stF?(t.facing||null):(r.facing||t.facing||null);
+    t.fit={};const stF=faceDir(t)==='straight';t._farHide=stF?null:(r.farHide||t.farHide||null);t._facing=stF?null:(r.facing||t.facing||null); // Straight: no near/far sleeve, so neither sleeve gets the turned-photo treatment (colour guard, no fabric mask)
     if(viewOf(t)==='back'){const f=r.back||{};const man=isManual(t,'back');t.fit.back=man?'manual':f.conf||'low';
       if(!man&&f.quad){t.quad=f.quad;if(f.areaIn&&!t.builtin)t.areaIn=f.areaIn;}t.sleeves={};}
     else if(viewOf(t)==='front'){
