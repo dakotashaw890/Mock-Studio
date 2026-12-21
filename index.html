@@ -677,7 +677,8 @@ const viewOf=t=>t&&t.view||'front';
 const isSide=t=>{const v=viewOf(t);return v==='left'||v==='right';};
 const SLV=s=>s==='left'||s==='right', CHEST=s=>s==='front'||s==='back';
 function bindSlot(v){slot=v;design=designs[v];delete P.cx;delete P.top;delete P.hem;Object.assign(P,PL[v]);}
-function withSlot(v,fn,t){const ps=slot,snap={...P};bindSlot(v);if(t)Object.assign(P,ovOf(t,v));try{return fn();}finally{bindSlot(ps);for(const k of Object.keys(P))if(!(k in snap))delete P[k];Object.assign(P,snap);}}
+function withSlot(v,fn,t){const ps=slot,snap={...P};bindSlot(v);if(t)Object.assign(P,ovOf(t,v));
+  if(t&&t.vt&&v!=='front')Object.assign(P,{wrap:0,curve:0,yaw:0,pitch:0,bend:0,rot:0,warp:null}); /* thumbnail shoulder logo: flat, ignoring the studio's sleeve Placement shape (its Wrap default bent the logo); Logo wrap / rotate on the thumbnail handle that */try{return fn();}finally{bindSlot(ps);for(const k of Object.keys(P))if(!(k in snap))delete P[k];Object.assign(P,snap);}}
 function setSlot(v){
   bindSlot(v);
   $$('#slots button').forEach(b=>{b.classList.toggle('on',b.dataset.slot===v);b.classList.toggle('has',!!designs[b.dataset.slot]);});
@@ -2918,7 +2919,7 @@ function thQuadBase(s){const f=TH[s].fit,a=thAdj(s);
   return [{x:f.cx-aw/2,y:top},{x:f.cx+aw/2,y:top},{x:f.cx+aw/2,y:top+ah},{x:f.cx-aw/2,y:top+ah}];}
 /* the whole photo with the design on it, plus the default frame (centre and side, before zoom and your moves) */
 function thCompose(s,max){const S=TH[s],f=S.fit,pack=makePack(S.img,max,null,true),W=pack.w,H=pack.h,q=thQuad(s);
-  const sx0=f.kind==='person'&&thSex(s)==='women'?'women':'men',lq=thLogoOn(s)?thLogoQuad(s):null,vt={id:'__thumb',vt:true,view:'front',quad:q,arc:0,group:sx0,sex:sx0,areaIn:sx0==='women'?12:14,sleeves:lq?{left:{quad:lq,turn:thDes(s).lt}}:{},manual:{},layers:[['front',q,0],...(lq?[['left',lq,.12]]:[])]};
+  const sx0=f.kind==='person'&&thSex(s)==='women'?'women':'men',lq=thLogoOn(s)?thLogoQuad(s):null,vt={id:'__thumb',vt:true,view:'front',quad:q,arc:0,group:sx0,sex:sx0,areaIn:sx0==='women'?12:14,sleeves:lq?{left:{quad:lq,turn:thDes(s).lt}}:{},manual:{},layers:[['front',q,0],...(lq?[['left',lq,0]]:[])]};
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),ks=slot;
   try{renderTo(pack,vt,x);}finally{bindSlot(ks);}
   if(S.cloth&&thDes(s).clip!==false)thClip(x,pack.data,W,H,S.cloth);
