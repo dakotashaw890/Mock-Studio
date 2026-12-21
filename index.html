@@ -688,13 +688,13 @@ let curArc=0,curBust=null;
    two bust domes bridged across the cleavage (a shirt spans that gap), then from the bust line the fabric either clings back in
    or "tents" straight down to where it meets the belly, and is flat below that. The print lies on that surface, so it is mapped by
    arc length (squeezed where the surface slopes away from the camera) and lit by its slope (darker under the bust). */
-const BUST_DEF={amt:.45,y:.28,sep:.3,size:.24,tent:.7,belly:.64,shadow:.35};
+const BUST_DEF={amt:.45,y:.28,sep:.3,size:.24,tent:.7,belly:.64,shadow:.35,side:0};
 const bustKey=t=>t.bustKey||t.id;
 function bustOf(t){const b=(LS.get('bust',{})||{})[bustKey(t)];return b?{...BUST_DEF,...b}:{...BUST_DEF,amt:sexOf(t)==='women'?BUST_DEF.amt:0};}
 function bustSet(t,patch){const all=LS.get('bust',{});all[bustKey(t)]={...bustOf(t),...patch};LS.set('bust',all);}
 function bustReset(t){const all=LS.get('bust',{});delete all[bustKey(t)];LS.set('bust',all);}
 const BZC=new Map();
-function bustGrid(b,A,uc,va){const key=[b.amt,b.y,b.sep,b.size,b.tent,b.belly,b.shadow,A.toFixed(4),uc.toFixed(4),va.toFixed(4)].join('|');if(BZC.has(key))return BZC.get(key);
+function bustGrid(b,A,uc,va){const key=[b.amt,b.y,b.sep,b.size,b.tent,b.belly,b.shadow,b.side||0,A.toFixed(4),uc.toFixed(4),va.toFixed(4)].join('|');if(BZC.has(key))return BZC.get(key);
   const H=b.amt*.32,c1=.5-b.sep,c2=.5+b.sep,rx=Math.max(.05,b.size),vy=b.y,ryU=rx*A*1.25,ryD=rx*A*.8,vb=Math.max(vy+.05,b.belly),tn=b.tent;
   const ph=u=>u>=c1&&u<=c2?1:Math.exp(-Math.pow((u<c1?c1-u:u-c2)/rx,2)*1.6);           // across: full between the two apexes, rounding off outside
   const pv=v=>{const d=v-vy,ry=d<0?ryU:ryD;return Math.exp(-(d/ry)*(d/ry)*1.6);};          // down: gentle on top, steeper underneath
@@ -711,8 +711,13 @@ function bustGrid(b,A,uc,va){const key=[b.amt,b.y,b.sep,b.size,b.tent,b.belly,b.
     for(let j=jc+1;j<NV;j++){const g=A*(zv(i,j)+zv(i,j-1))/2;S+=Math.sqrt(1+g*g)*dv;GV[j*NU+i]=V0+jc*dv+S;}S=0;
     for(let j=jc-1;j>=0;j--){const g=A*(zv(i,j)+zv(i,j+1))/2;S+=Math.sqrt(1+g*g)*dv;GV[j*NU+i]=V0+jc*dv-S;}}
   for(let j=0;j<NV;j++)for(let i=0;i<NU;i++){const nx=-zu(i,j),ny=-A*zv(i,j),n=Math.sqrt(nx*nx+ny*ny+1),rel=(ny*lY+lZ)/n/lZ;GF[j*NU+i]=Math.max(.45,Math.min(1.08,1+(rel-1)*sw));}
-  const f=(u,v)=>{const gx=Math.max(0,Math.min(NU-1.001,(u-U0)/du)),gy=Math.max(0,Math.min(NV-1.001,(v-V0)/dv)),i=gx|0,j=gy|0,tx=gx-i,ty=gy-j,k=j*NU+i;
+  /* Side bulge (turned models): the bust nearest the camera's edge pushes past the torso outline, and the print goes round it.
+     On that side, around the bust line, the outer part of the graphic is spread outward (more the further out it is) and darkens a
+     little as the surface turns away. side < 0 = left of the photo, > 0 = right. */
+  const sd=b.side||0,sg=sd<0?-1:1,sk=Math.abs(sd),bR=rx*A,gS=v=>{const d=v-vy,ry=d<0?bR*1.15:bR*.95;return Math.exp(-(d/ry)*(d/ry)*1.4);};
+  const f0=(u,v)=>{const gx=Math.max(0,Math.min(NU-1.001,(u-U0)/du)),gy=Math.max(0,Math.min(NV-1.001,(v-V0)/dv)),i=gx|0,j=gy|0,tx=gx-i,ty=gy-j,k=j*NU+i;
     const L=a=>(a[k]*(1-tx)+a[k+1]*tx)*(1-ty)+(a[k+NU]*(1-tx)+a[k+NU+1]*tx)*ty;return [L(GU),L(GV),L(GF)];};
+  const f=!sk?f0:(u,v)=>{const d=(u-.5)*sg;if(d<=0)return f0(u,v);const h=Math.min(1,d/.5),g=gS(v)*h*h,e=1+sk*.35*g,q=f0(.5+(u-.5)/e,v);q[2]*=1-.25*sk*g*h;return q;};
   if(BZC.size>40)BZC.clear();BZC.set(key,f);return f;}
 let slot='front', verSeq=0;
 const viewOf=t=>t&&t.view||'front';
@@ -935,7 +940,7 @@ function composite(pack,quadN,ctx,arcIn,outIn,areaIn,sm){curArc=arcIn||0;
   else if(sm&&typeof P.hem==='number'){const inV=((topW+botW)/2/3.1)/((lH+rH)/2);v0-=(P.hem-HEM_IN)*inV;}
   // sleeve (sm): the print wraps around the arm, modelled as a cylinder. sm.front: photo taken from the front.
   // sm.turn: angle (deg) of the arm's outer side from the camera-facing point; + = toward the back (side photos) / outer edge (front photos).
-  const ex=Math.abs((P.yaw||0))/60*.5*fw;
+  const ex=Math.abs((P.yaw||0))/60*.5*fw+(!sm&&curBust&&curBust.side?Math.abs(curBust.side)*.3*fw:0);
   const PT=(P.pitch||0)*Math.PI/180,sPT=Math.sin(PT),sWP=Math.min(.6,(.97-Math.abs(sPT))/1.4),wP=Math.asin(sWP); // Turn up/down
   const cK=(P.curve||0)*.35, rr=(P.rot||0)*Math.PI/180, rc=Math.cos(rr), rs=Math.sin(rr);
   const bK=(P.bend||0)*.35, eu=Math.abs(rs)*fh/A/2+.002+Math.abs(bK)*fw, ev=Math.abs(rs)*fw*A/2;
@@ -945,7 +950,7 @@ function composite(pack,quadN,ctx,arcIn,outIn,areaIn,sm){curArc=arcIn||0;
   const minX=Math.max(0,Math.floor(Math.min(...corners.map(c=>c[0])))-pad),maxX=Math.min(w-1,Math.ceil(Math.max(...corners.map(c=>c[0])))+pad);
   const minY=Math.max(0,Math.floor(Math.min(...corners.map(c=>c[1])))-pad),maxY=Math.min(h-1,Math.ceil(Math.max(...corners.map(c=>c[1])))+pad);
   const od=out.data, op=P.opacity, sh=P.shade;
-  let BZ=null,Bm=null,Bmi=null;if(!sm&&curBust&&curBust.amt>.005&&curBust.q){const qb=curBust.q.map(p=>[p.x*w,p.y*h]);Bm=sq2quad(qb);Bmi=inv3(Bm);
+  let BZ=null,Bm=null,Bmi=null;if(!sm&&curBust&&(curBust.amt>.005||Math.abs(curBust.side||0)>.005)&&curBust.q){const qb=curBust.q.map(p=>[p.x*w,p.y*h]);Bm=sq2quad(qb);Bmi=inv3(Bm);
     if(Bmi){const Ab=(dist(qb[0],qb[1])+dist(qb[3],qb[2]))/(dist(qb[0],qb[3])+dist(qb[1],qb[2])),[ax,ay]=apply(M,u0+fw/2,v0),zz=Bmi[6]*ax+Bmi[7]*ay+Bmi[8];
       BZ=bustGrid(curBust,Ab,(Bmi[0]*ax+Bmi[1]*ay+Bmi[2])/zz,(Bmi[3]*ax+Bmi[4]*ay+Bmi[5])/zz);}}
   const wth=curFlat?0:(P.wrap||0)*1.25, sinW=Math.sin(wth), arc=curArc;
@@ -1804,7 +1809,9 @@ function drawBustGuide(c,quad,b,sc){if(!quad||!b)return;const W=c.canvas.width,H
   c.setLineDash([6*sc,5*sc]);c.beginPath();for(let k=0;k<=20;k++){const [x,y]=P2(k/20,b.y);k?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();c.setLineDash([]);
   c.beginPath();for(let k=0;k<=20;k++){const [x,y]=P2(k/20,b.belly);k?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();
   for(const u of [.5-b.sep,.5+b.sep]){const [x,y]=P2(u,b.y);c.beginPath();c.arc(x,y,5*sc,0,Math.PI*2);c.fill();const [x2]=P2(u+b.size,b.y);c.beginPath();c.arc(x,y,Math.abs(x2-x),0,Math.PI*2);c.stroke();}
-  c.font=`${Math.round(12*sc)}px sans-serif`;const [bx,by]=P2(0,b.belly);c.fillText('belly line',bx+4*sc,by-4*sc);c.restore();}
+  c.font=`${Math.round(12*sc)}px sans-serif`;const [bx,by]=P2(0,b.belly);c.fillText('belly line',bx+4*sc,by-4*sc);
+  if(b.side){const sgn=b.side<0?-1:1,[ex0,ey0]=P2(sgn<0?0:1,b.y),[ex1,ey1]=P2(sgn<0?-.12-.25*Math.abs(b.side):1.12+.25*Math.abs(b.side),b.y);c.beginPath();c.moveTo(ex0,ey0);c.lineTo(ex1,ey1);c.stroke();c.beginPath();c.arc(ex1,ey1,4*sc,0,Math.PI*2);c.fill();c.fillText('bulge',ex1+(sgn<0?-34:6)*sc,ey1-6*sc);}
+  c.restore();}
 function drawHandles(quad,pack){
   const pts=quad.map(p=>[p.x*pack.w,p.y*pack.h]);
   const sc=view.width/view.getBoundingClientRect().width||1;
@@ -3997,7 +4004,7 @@ window.addEventListener('resize',()=>{if(editMode)scheduleRender();});
 
 /* Bust shape controls: one builder for the Studio (per photo) and the Shirt thumbnail (per slot) */
 const BUST_SL=[['amt','Bust amount',0,100,100,v=>Math.round(v*100)],['y','Bust height',0,50,100,v=>Math.round(v*100)],['sep','Bust width',12,42,100,v=>Math.round(v*100)],
-  ['size','Bust size',12,40,100,v=>Math.round(v*100)],['tent','Shirt hangs to belly',0,100,100,v=>Math.round(v*100)],['belly','Belly line',25,100,100,v=>Math.round(v*100)],['shadow','Shadow under bust',0,100,100,v=>Math.round(v*100)]];
+  ['size','Bust size',12,40,100,v=>Math.round(v*100)],['tent','Shirt hangs to belly',0,100,100,v=>Math.round(v*100)],['belly','Belly line',25,100,100,v=>Math.round(v*100)],['shadow','Shadow under bust',0,100,100,v=>Math.round(v*100)],['side','Side bulge (turned model)',-100,100,100,v=>v<-.005?'← '+Math.round(-v*100):v>.005?Math.round(v*100)+' →':'0']];
 function bustCtl(pre,getT,changed){const box=$('#'+pre+'-sl');box.innerHTML=BUST_SL.map(([k,lab,mn,mx])=>`<label class="small">${lab}</label><button class="nb" data-bk="${k}" data-d="-1">−</button><input type="range" id="${pre}-${k}" min="${mn}" max="${mx}" step="1"><button class="nb" data-bk="${k}" data-d="1">+</button><span class="small" id="${pre}-${k}v"></span>`).join('');
   const set=(k,v)=>{const t=getT();if(!t)return;const d=BUST_SL.find(x=>x[0]===k),[,, mn,mx,sc]=d;v=Math.max(mn,Math.min(mx,v));bustSet(t,{[k]:v/sc});ui();changed();};
   for(const [k]of BUST_SL)$('#'+pre+'-'+k).addEventListener('input',e=>set(k,+e.target.value));
