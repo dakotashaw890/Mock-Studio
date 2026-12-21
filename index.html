@@ -696,12 +696,12 @@ function bustSet(t,patch){const all=LS.get('bust',{});all[bustKey(t)]={...bustOf
 function bustReset(t){const all=LS.get('bust',{});delete all[bustKey(t)];LS.set('bust',all);}
 const BZC=new Map();
 /* Auto-fit: body detection gives shoulders and hips; the bust shape is placed in proportion to them (proportions measured on the
-   studio's hand-tuned women photos: bust line 38% of the way from shoulders to hips, bust points 0.45 shoulder-widths either side,
-   bust size 0.43 shoulder-widths, shirt meeting the body at the hips). The turn comes from how much nearer one shoulder is. */
+   studio's hand-tuned women photos: bust line 35% of the way from shoulders to hips, bust points 0.28 shoulder-widths either side,
+   bust size 0.42 shoulder-widths, shirt meeting the body just above the hips; checked by eye with the guide on several photos). The turn comes from how much nearer one shoulder is. */
 async function bustAutoFit(t){await ensureFit(t);const r=await poseOf(t),L=r&&r.poseLandmarks;if(!L||!t.quad)return null;
   const Mq=sq2quad(t.quad.map(p=>[p.x,p.y])),Mi=inv3(Mq);if(!Mi)return null;const toA=(x,y)=>apply(Mi,x,y);
   const sh={x:(L[11].x+L[12].x)/2,y:(L[11].y+L[12].y)/2},hy=(L[23].y+L[24].y)/2,T=hy-sh.y,SW=Math.abs(L[11].x-L[12].x);if(!(T>.02)||!(SW>.02))return null;
-  const yI=sh.y+.38*T,sp=.45*SW,sz=.43*SW,c=toA(sh.x,yI),aL=toA(sh.x-sp,yI),aR=toA(sh.x+sp,yI),rm=toA(sh.x-sp+sz,yI),bl=toA(sh.x,sh.y+.97*T);
+  const yI=sh.y+.35*T,sp=.28*SW,sz=.42*SW,c=toA(sh.x,yI),aL=toA(sh.x-sp,yI),aR=toA(sh.x+sp,yI),rm=toA(sh.x-sp+sz,yI),bl=toA(sh.x,sh.y+.9*T);
   const raw=Math.atan2(L[11].z-L[12].z,Math.abs(L[11].x-L[12].x))*180/Math.PI,thB=Math.abs(raw)<25?0:raw*.3; // MediaPipe's depth runs large; small leans are ignored
   const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
   return {amt:1,y:cl(c[1],0,.75),sep:cl(Math.abs(aR[0]-aL[0])/2,.08,.6),size:cl(Math.abs(rm[0]-aL[0]),.08,.65),belly:cl(bl[1],.25,1.3),cx:cl((aL[0]+aR[0])/2-.5,-.3,.3),
@@ -1819,7 +1819,7 @@ async function renderView(){try{undoUI();}catch(e){}
   const t=curT(); if(!t)return;
   if(t.vt){gpeBar();if(await gpeSync(t))return;}
   if(Z.id!==t.id){Z.id=t.id;if(Z.s>1){Z.s=1;zoomApply();}}
-  let pack; try{pack=await previewPack(t);await ensureFit(t);await bustAutoEnsure(t);}catch(e){toast('Couldn\'t load that photo.');return;}
+  let pack; try{pack=await previewPack(t);await ensureFit(t);await bustAutoEnsure(t);try{bustUI();}catch(e){}}catch(e){toast('Couldn\'t load that photo.');return;}
   if(Z.hi)try{pack=await hiPack(t);}catch(e){}
   if(view.width!==pack.w||view.height!==pack.h){view.width=pack.w;view.height=pack.h;}
   if(slotPhoto!==t.id&&viewOf(t)!=='front'&&viewOf(t)!==slot&&!editMode)setSlot(viewOf(t));
