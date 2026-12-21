@@ -2953,7 +2953,8 @@ function thUI(){const s=thCur(),S=TH[s],has=!!S.img,a=thAdj(s);
   $('#th-dl').textContent='Download '+TH_LBL[s].toLowerCase();$('#th-dl2').style.display=TH[thKey(ty,'men')].img&&TH[thKey(ty,'women')].img?'':'none';
   $('#th-w').value=Math.round(a.w*100);$('#th-wv').textContent=Math.round(a.w*100)+'%';$('#th-dy').value=a.dy;$('#th-dyv').textContent=(a.dy>0?'+':'')+a.dy;$('#th-z').value=Math.round(a.z*100);$('#th-zv').textContent=Math.round(a.z*100)+'%';}
 function thDraw(){const cv=$('#th-prev');if(!TH.comp)return;cv.getContext('2d').drawImage(thCrop(TH.comp,thAdj(thCur()),cv.width),0,0);}
-function thPreview(force){const s=thCur(),S=TH[s];if(!S.img||!S.fit)return;const cv=$('#th-prev');if(!force&&!cv.offsetParent)return;if(TH.drag)return;
+function thPreview(force){const s=thCur(),S=TH[s];{const d=designs.front,dl=designs.left,sig=(d?d.ver:0)+'|'+(dl?dl.ver:0);if(TH.uiSig!==sig){TH.uiSig=sig;try{thUI();}catch(e){}}} /* a design loaded from the library or Printify: refresh the panel, or the Shoulder logo controls stayed hidden */
+  if(!S.img||!S.fit)return;const cv=$('#th-prev');if(!force&&!cv.offsetParent)return;if(TH.drag)return;
   const a=thAdj(s),d=designs.front,dl=designs.left,ck=[s,S.url,d?d.ver:0,JSON.stringify(PL.front||{}),TS.on,a.w,a.dy,JSON.stringify(thDes(s)),dl?dl.ver:0,!!S.cloth,JSON.stringify(PL.left||{})].join('|'),key=ck+'|'+[a.z,a.ox,a.oy].join(',')+JSON.stringify([WM.on,WM.pos,WM.size,WM.op,WM.tone,!!WM.img]);
   if(!force&&key===TH.key)return;TH.key=key;
   try{if(!TH.comp||TH.comp.k!==ck){TH.comp=thCompose(s,1100);TH.comp.k=ck;}thDraw();}catch(e){}}
@@ -3003,7 +3004,7 @@ function thClip(x,base,W,H,m){const id=x.getImageData(0,0,W,H),o=id.data,sx=m.w/
   for(let y=y0;y<=y1;y++)for(let i=x0;i<=x1;i++){const k=(y*W+i)*4;if(!chg(k))continue;
     let a=Math.max(0,Math.min(1,(at(m.f,i,y)-.3)/.4));
     if(a<1&&useCol){const nr=Math.max(0,Math.min(1,(at(g,i,y)-.15)/.3)); // within ~5% of the image of what the mask calls clothing
-      if(nr>0){const dF=near(F,base[k],base[k+1],base[k+2]),dN=N.length?near(N,base[k],base[k+1],base[k+2]):1e9;
+      if(nr>0&&(!m.nf||at(m.nf,i,y)<.6)){const dF=near(F,base[k],base[k+1],base[k+2]),dN=N.length?near(N,base[k],base[k+1],base[k+2]):1e9;
         const look=dF<=12?1:Math.max(0,Math.min(1,(dN-dF)/(dN+dF+1)*3+.5)); // 1 = clearly fabric, 0 = clearly skin/background
         a=Math.max(a,Math.min(nr,look));}}
     if(a>=1)continue;for(let q=0;q<3;q++)o[k+q]=base[k+q]+(o[k+q]-base[k+q])*a;}
