@@ -2978,7 +2978,7 @@ function thPreviewSoon(){clearTimeout(thPT);thPT=setTimeout(()=>thPreview(false)
 function thEnsureMask(s){const S=TH[s];if(!S.img)return Promise.resolve(null);if(S.maskP&&S.maskFor===S.url)return S.maskP;S.maskFor=S.url;S.cloth=null;
   S.maskP=(async()=>{try{const seg=await loadSeg(),[w,h]=fitSize(S.img.naturalWidth,S.img.naturalHeight,1024),r=seg.segment(drawScaled(S.img,w,h)),cm=r.confidenceMasks[4];
       const m={w:cm.width,h:cm.height,f:cm.getAsFloat32Array().slice()};
-      {const nf=new Float32Array(m.f.length);for(const ci of [0,1,2,3]){const c=r.confidenceMasks[ci];if(!c)continue;const a=c.getAsFloat32Array();for(let q=0;q<nf.length;q++)if(a[q]>nf[q])nf[q]=a[q];}m.nf=nf;} // background, hair, skin: what is surely not the shirtif(r.close)r.close();if(S.maskFor!==S.url)return null;S.cloth=m;
+      {const nf=new Float32Array(m.f.length);for(const ci of [0,1,2,3]){const c=r.confidenceMasks[ci];if(!c)continue;const a=c.getAsFloat32Array();for(let q=0;q<nf.length;q++)if(a[q]>nf[q])nf[q]=a[q];}m.nf=nf;} /* background, hair, skin: what is surely not the shirt */if(r.close)r.close();if(S.maskFor!==S.url)return null;S.cloth=m;
       if(s===thCur()){TH.key='';TH.comp=null;thUI();thPreview(true);}return m;}catch(e){S.maskErr=true;if(s===thCur())thUI();return null;}})();return S.maskP;}
 // keep print pixels only on the shirt. The clothes mask is soft and stops short of the sleeve's real edge (it cut the shoulder logo
 // a few pixels inside the sleeve), so near the mask edge the photo itself decides: a pixel that looks like this shirt's fabric keeps the print.
