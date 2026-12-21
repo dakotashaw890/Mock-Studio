@@ -372,7 +372,7 @@ ul.tips{margin:6px 0 0;padding-left:18px}ul.tips li{margin:4px 0}
           <div class="row small" style="justify-content:space-between;align-items:center"><b>Bust shape</b><span class="muted" id="bust-who">this photo</span></div>
           <p class="small muted" style="margin:4px 0 6px">Curves the front graphic over the bust, darkens it a little underneath, then lays it flat from where the shirt meets the belly.</p>
           <div id="bust-sl" class="thgrid"></div>
-          <div class="row small" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="small" id="bust-reset">Reset bust</button><button class="small" id="bust-sim" title="Copies this bust shape to the other photos in the same group (same sex, facing the same way)">Apply to similar photos</button><label class="row small" style="gap:4px"><input type="checkbox" id="bust-guide"> Show guide</label></div>
+          <div class="row small" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="small" id="bust-auto" title="Places the bust from body detection (shoulders and hips) and saves it for this photo">Auto-fit to body</button><button class="small" id="bust-reset" title="Forgets this photo's own bust settings; it goes back to the auto-fit">Reset bust</button><button class="small" id="bust-sim" title="Copies this bust shape to the other photos in the same group (same sex, facing the same way)">Apply to similar photos</button><label class="row small" style="gap:4px"><input type="checkbox" id="bust-guide"> Show guide</label></div>
         </div>
         <div id="ov-bar" class="row small" style="display:none;gap:8px;align-items:center;margin:6px 0;padding:6px 8px;border-radius:8px;background:color-mix(in srgb,var(--accent,#2563eb) 12%,transparent)"><span id="ov-msg">Adjusted on this photo only.</span><label class="row small" style="gap:4px" title="Tick to make the next changes apply to this design only, on top of the photo's setup"><input type="checkbox" id="ov-scope"> Only for this design</label><button id="btn-ov-reset" class="small" title="Throw away the changes made on this photo only">Undo this photo's changes</button><button id="btn-ov-all" class="small" title="Copy this photo's settings to every photo">Copy to all photos</button></div>
         <button id="btn-reset" class="small" title="Puts the Placement and Realism sliders for this design spot back to their starting values">Reset sliders to defaults</button>
@@ -688,14 +688,28 @@ let curArc=0,curBust=null;
    two bust domes bridged across the cleavage (a shirt spans that gap), then from the bust line the fabric either clings back in
    or "tents" straight down to where it meets the belly, and is flat below that. The print lies on that surface, so it is mapped by
    arc length (squeezed where the surface slopes away from the camera) and lit by its slope (darker under the bust). */
-const BUST_DEF={amt:.45,y:.28,sep:.3,size:.24,tent:.7,belly:.64,shadow:.35,side:0,turn:0};
+const BUST_DEF={amt:1,y:.42,sep:.35,size:.38,tent:.7,belly:1,shadow:.43,side:0,turn:0,cx:0}; // fallback when body detection has nothing: the shape tuned by hand on the studio's women photos
+const BAUTO=new Map(),BAUTOP=new Map();
 const bustKey=t=>t.bustKey||t.id;
-function bustOf(t){const b=(LS.get('bust',{})||{})[bustKey(t)];return b?{...BUST_DEF,...b}:{...BUST_DEF,amt:sexOf(t)==='women'?BUST_DEF.amt:0};}
+function bustOf(t){const b=(LS.get('bust',{})||{})[bustKey(t)];if(b)return {...BUST_DEF,...b};if(sexOf(t)!=='women')return {...BUST_DEF,amt:0};const a=BAUTO.get(bustKey(t));return a?{...BUST_DEF,...a}:{...BUST_DEF};}
 function bustSet(t,patch){const all=LS.get('bust',{});all[bustKey(t)]={...bustOf(t),...patch};LS.set('bust',all);}
 function bustReset(t){const all=LS.get('bust',{});delete all[bustKey(t)];LS.set('bust',all);}
 const BZC=new Map();
-function bustGrid(b,A,uc,va,TV){const key=[b.amt,b.y,b.sep,b.size,b.tent,b.belly,b.shadow,TV?TV.th.toFixed(3)+','+TV.sw.toFixed(4):'',A.toFixed(4),uc.toFixed(4),va.toFixed(4)].join('|');if(BZC.has(key))return BZC.get(key);
-  const H=b.amt*.32,c1=.5-b.sep,c2=.5+b.sep,rx=Math.max(.05,b.size),vy=b.y,ryU=rx*A*1.25,ryD=rx*A*.8,vb=Math.max(vy+.05,b.belly),tn=b.tent;
+/* Auto-fit: body detection gives shoulders and hips; the bust shape is placed in proportion to them (proportions measured on the
+   studio's hand-tuned women photos: bust line 38% of the way from shoulders to hips, bust points 0.45 shoulder-widths either side,
+   bust size 0.43 shoulder-widths, shirt meeting the body at the hips). The turn comes from how much nearer one shoulder is. */
+async function bustAutoFit(t){await ensureFit(t);const r=await poseOf(t),L=r&&r.poseLandmarks;if(!L||!t.quad)return null;
+  const Mq=sq2quad(t.quad.map(p=>[p.x,p.y])),Mi=inv3(Mq);if(!Mi)return null;const toA=(x,y)=>apply(Mi,x,y);
+  const sh={x:(L[11].x+L[12].x)/2,y:(L[11].y+L[12].y)/2},hy=(L[23].y+L[24].y)/2,T=hy-sh.y,SW=Math.abs(L[11].x-L[12].x);if(!(T>.02)||!(SW>.02))return null;
+  const yI=sh.y+.38*T,sp=.45*SW,sz=.43*SW,c=toA(sh.x,yI),aL=toA(sh.x-sp,yI),aR=toA(sh.x+sp,yI),rm=toA(sh.x-sp+sz,yI),bl=toA(sh.x,sh.y+.97*T);
+  const raw=Math.atan2(L[11].z-L[12].z,Math.abs(L[11].x-L[12].x))*180/Math.PI,thB=Math.abs(raw)<25?0:raw*.3; // MediaPipe's depth runs large; small leans are ignored
+  const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+  return {amt:1,y:cl(c[1],0,.75),sep:cl(Math.abs(aR[0]-aL[0])/2,.08,.6),size:cl(Math.abs(rm[0]-aL[0]),.08,.65),belly:cl(bl[1],.25,1.3),cx:cl((aL[0]+aR[0])/2-.5,-.3,.3),
+    turn:Math.round(cl((t.chestTurn||0)*180/Math.PI-thB,-60,60)),tent:.7,shadow:.43,auto:true};}
+async function bustAutoEnsure(t){if(!t||t.vt||sexOf(t)!=='women'||viewOf(t)!=='front'||t.scene||isSide(t)||BAUTO.has(t.id))return;if((LS.get('bust',{})||{})[t.id])return;
+  if(!BAUTOP.has(t.id))BAUTOP.set(t.id,(async()=>{let v=null;try{v=await bustAutoFit(t);}catch(e){}BAUTO.set(t.id,v);})());await BAUTOP.get(t.id);}
+function bustGrid(b,A,uc,va,TV){const key=[b.amt,b.y,b.sep,b.size,b.cx||0,b.tent,b.belly,b.shadow,TV?TV.th.toFixed(3)+','+TV.sw.toFixed(4):'',A.toFixed(4),uc.toFixed(4),va.toFixed(4)].join('|');if(BZC.has(key))return BZC.get(key);
+  const H=b.amt*.32,c1=.5+(b.cx||0)-b.sep,c2=.5+(b.cx||0)+b.sep,rx=Math.max(.05,b.size),vy=b.y,ryU=rx*A*1.25,ryD=rx*A*.8,vb=Math.max(vy+.05,b.belly),tn=b.tent;
   const ph=u=>u>=c1&&u<=c2?1:Math.exp(-Math.pow((u<c1?c1-u:u-c2)/rx,2)*1.6);           // across: full between the two apexes, rounding off outside
   const pv=v=>{const d=v-vy,ry=d<0?ryU:ryD;return Math.exp(-(d/ry)*(d/ry)*1.6);};          // down: gentle on top, steeper underneath
   const zf=(u,v)=>{let k=pv(v);if(v>vy)k=Math.max(k,tn*Math.max(0,1-(v-vy)/(vb-vy)));return H*ph(u)*k;};
@@ -1805,7 +1819,7 @@ async function renderView(){try{undoUI();}catch(e){}
   const t=curT(); if(!t)return;
   if(t.vt){gpeBar();if(await gpeSync(t))return;}
   if(Z.id!==t.id){Z.id=t.id;if(Z.s>1){Z.s=1;zoomApply();}}
-  let pack; try{pack=await previewPack(t);await ensureFit(t);}catch(e){toast('Couldn\'t load that photo.');return;}
+  let pack; try{pack=await previewPack(t);await ensureFit(t);await bustAutoEnsure(t);}catch(e){toast('Couldn\'t load that photo.');return;}
   if(Z.hi)try{pack=await hiPack(t);}catch(e){}
   if(view.width!==pack.w||view.height!==pack.h){view.width=pack.w;view.height=pack.h;}
   if(slotPhoto!==t.id&&viewOf(t)!=='front'&&viewOf(t)!==slot&&!editMode)setSlot(viewOf(t));
@@ -1814,19 +1828,19 @@ async function renderView(){try{undoUI();}catch(e){}
   if(shirtHex()&&!Z.hi)pack=await viewPack(t);
   REC_BOX=true;LASTBOX={};try{renderTo(pack,t,vctx,editMode?{slot:editSlot,quad:editQuad,turn:CHEST(editSlot)?null:editTurn}:null);}finally{REC_BOX=false;}
   if(!editMode){stampIn(vctx.canvas,expRect(t,$('#out-size').value,vctx.canvas.width,vctx.canvas.height));drawLogoHandles(vctx);drawBrush(vctx);drawCrop(vctx);}
-  if($('#bust-guide')&&$('#bust-guide').checked&&bustT()===t)drawBustGuide(vctx,t.quad,bustOf(t),view.width/(view.getBoundingClientRect().width||view.width));
+  if($('#bust-guide')&&$('#bust-guide').checked&&bustT()===t){bustSaved=!!(LS.get('bust',{})||{})[t.id];}if($('#bust-guide')&&$('#bust-guide').checked&&bustT()===t)drawBustGuide(vctx,t.quad,bustOf(t),view.width/(view.getBoundingClientRect().width||view.width));
   if(editMode)drawHandles(editQuad,pack);
   {const ss=$('#t-sex');if(ss){fillSexSel(ss,t);ss.onchange=()=>setSexOv(t,ss.value).then(()=>sexChanged(t)).catch(()=>toast('Couldn\'t save that.'));}}
   {const ds=$('#t-dir');if(ds){fillDirSel(ds,t);ds.onchange=()=>setDirOv(t,ds.value).then(()=>dirChanged(t)).catch(()=>toast('Couldn\'t save that.'));}}
   $('#tname').textContent=t.name+' · '+kindName(t)+(viewOf(t)!=='front'?' · '+SLOT_NAMES[viewOf(t)]:'');
 }
 // bust guide: orange dots on the two bust points, dashed bust line, solid line where the shirt meets the belly (screen only, never exported)
-function drawBustGuide(c,quad,b,sc){if(!quad||!b)return;const W=c.canvas.width,H=c.canvas.height,M=sq2quad(quad.map(p=>[p.x*W,p.y*H])),P2=(u,v)=>apply(M,u,v),lw=Math.max(1.5,2*sc);
+let bustSaved=false;function drawBustGuide(c,quad,b,sc){if(!quad||!b)return;const W=c.canvas.width,H=c.canvas.height,M=sq2quad(quad.map(p=>[p.x*W,p.y*H])),P2=(u,v)=>apply(M,u,v),lw=Math.max(1.5,2*sc);
   c.save();c.strokeStyle='#ff8a00';c.fillStyle='#ff8a00';c.lineWidth=lw;
   c.setLineDash([6*sc,5*sc]);c.beginPath();for(let k=0;k<=20;k++){const [x,y]=P2(k/20,b.y);k?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();c.setLineDash([]);
   c.beginPath();for(let k=0;k<=20;k++){const [x,y]=P2(k/20,b.belly);k?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();
-  for(const u of [.5-b.sep,.5+b.sep]){const [x,y]=P2(u,b.y);c.beginPath();c.arc(x,y,5*sc,0,Math.PI*2);c.fill();const [x2]=P2(u+b.size,b.y);c.beginPath();c.arc(x,y,Math.abs(x2-x),0,Math.PI*2);c.stroke();}
-  c.font=`${Math.round(12*sc)}px sans-serif`;const [bx,by]=P2(0,b.belly);c.fillText('belly line',bx+4*sc,by-4*sc);
+  for(const u of [.5+(b.cx||0)-b.sep,.5+(b.cx||0)+b.sep]){const [x,y]=P2(u,b.y);c.beginPath();c.arc(x,y,7*sc,0,Math.PI*2);c.fill();const [x2]=P2(u+b.size,b.y);c.beginPath();c.arc(x,y,Math.abs(x2-x),0,Math.PI*2);c.stroke();}
+  c.font=`${Math.round(12*sc)}px sans-serif`;const [bx,by]=P2(0,b.belly);c.fillText('belly line',bx+4*sc,by-4*sc);if(b.auto&&!bustSaved){c.fillText('auto-fitted',P2(0,b.y)[0]+4*sc,P2(0,b.y)[1]-8*sc);}
   c.restore();}
 function drawHandles(quad,pack){
   const pts=quad.map(p=>[p.x*pack.w,p.y*pack.h]);
@@ -2348,7 +2362,7 @@ async function renderGrid(){
   updateDlCount();
   for(const [t,c] of tiles){
     if(job!==gridJob)return;
-    try{await ensureFit(t);const p=await smallPack(t);c.width=p.w;c.height=p.h;renderTo(p,t,c.getContext('2d'));}catch(e){}
+    try{await ensureFit(t);await bustAutoEnsure(t);const p=await smallPack(t);c.width=p.w;c.height=p.h;renderTo(p,t,c.getContext('2d'));}catch(e){}
     await new Promise(r=>setTimeout(r,0));
   }
 }
@@ -2813,7 +2827,7 @@ function expRect(t,key,W,H){if(key==='closeup'||key==='sleeveclose'){const sq=ke
   const sz=SIZES[key];if(!sz){const c0=cropOf(t);if(!(c0&&c0.z>1)&&cropDefZ()<=1&&!(c0&&c0.cx!=null))return {sx:0,sy:0,cw:W,ch:H};return cropRect(t,W,H,W/H);}
   return cropRect(t,W,H,sz[0]/sz[1]);}
 async function renderCanvas(t,sizeKey){
-  await ensureFit(t);const ss=await shirtSrc(t);const img=ss.img;const pack=makePack(img,2400,ss.rc,true);
+  await ensureFit(t);await bustAutoEnsure(t);const ss=await shirtSrc(t);const img=ss.img;const pack=makePack(img,2400,ss.rc,true);
   const c=document.createElement('canvas');c.width=pack.w;c.height=pack.h;renderTo(pack,t,c.getContext('2d'));
   const key=sizeKey||$('#out-size').value;
   if(key==='closeup'||key==='sleeveclose'){const {sx,sy,cw:side}=expRect(t,key,pack.w,pack.h);
@@ -4027,7 +4041,7 @@ function bustCtl(pre,getT,changed){const box=$('#'+pre+'-sl');box.innerHTML=BUST
   box.querySelectorAll('.nb').forEach(b=>b.onclick=e=>{const k=b.dataset.bk;set(k,+$('#'+pre+'-'+k).value+(+b.dataset.d)*(e.shiftKey?5:1));});
   $('#'+pre+'-reset').onclick=()=>{const t=getT();if(!t)return;bustReset(t);ui();changed();};
   $('#'+pre+'-guide').onchange=()=>changed();
-  function ui(){const t=getT();$('#'+pre+'-box').style.display=t?'':'none';if(!t)return;const b=bustOf(t);for(const [k,,,,sc,fmt]of BUST_SL){$('#'+pre+'-'+k).value=Math.round(b[k]*sc);$('#'+pre+'-'+k+'v').textContent=fmt(b[k]);}}
+  function ui(){const t=getT();$('#'+pre+'-box').style.display=t?'':'none';if(!t)return;const b=bustOf(t),sv=!!(LS.get('bust',{})||{})[bustKey(t)];$('#'+pre+'-who').textContent=pre==='bust'?(sv?'this photo (saved)':b.auto?'this photo (auto-fitted)':'this photo (default)'):'this thumbnail model';for(const [k,,,,sc,fmt]of BUST_SL){$('#'+pre+'-'+k).value=Math.round(b[k]*sc);$('#'+pre+'-'+k+'v').textContent=fmt(b[k]);}}
   return ui;}
 const bustT=()=>{const t=curT();return t&&!GPE.on&&slot==='front'&&viewOf(t)==='front'&&!t.scene&&!isSide(t)&&sexOf(t)==='women'?t:null;}; // women's photos only
 const bustUI=bustCtl('bust',bustT,()=>scheduleRender());
@@ -4037,6 +4051,24 @@ let bustLast='';setInterval(()=>{const t=bustT(),k=(t?t.id+(sexOf(t)||''):'')+'|
 $('#bust-sim').onclick=()=>{const t=bustT();if(!t)return;const b=bustOf(t),sx0=x=>sexOf(x)||'men',dirOf=x=>x.facing||x._facing||'front',sx=sx0(t),dr=dirOf(t);
   const others=templates.filter(x=>x.id!==t.id&&!x.scene&&viewOf(x)==='front'&&!isSide(x)&&sx0(x)===sx&&dirOf(x)===dr);
   const all=LS.get('bust',{});for(const x of others)all[bustKey(x)]={...b};LS.set('bust',all);toast(`Bust shape copied to ${others.length} other ${sx==='women'?'women':'men'} photo${others.length===1?'':'s'} ${dr==='front'?'facing the camera':'facing '+dr}.`);try{renderThumbs();if(gridOn)scheduleGrid();}catch(e){}};
+$('#bust-auto').onclick=async()=>{const t=bustT();if(!t)return;BAUTO.delete(t.id);BAUTOP.delete(t.id);const v=await bustAutoFit(t).catch(()=>null);
+  if(!v){toast('Body detection couldn\'t find shoulders and hips on this photo.');return;}const all=LS.get('bust',{});all[t.id]={...v,auto:false};LS.set('bust',all);bustUI();scheduleRender();toast('Bust fitted to the body. Drag the guide to fine-tune.');};
+/* drag the guide on the photo: a bust point moves both (height, spacing, centre), its circle's edge sets the size, the dashed bust
+   line moves the height, the solid belly line moves the belly line */
+let BDRAG=null;
+view.addEventListener('pointerdown',e=>{const t=bustT();if(!t||editMode||BRUSH_ON||CROP_ON||!$('#bust-guide').checked||!t.quad)return;
+  const p=canvasPt(e),W=view.width,H=view.height,b=bustOf(t),M=sq2quad(t.quad.map(q=>[q.x*W,q.y*H])),Mi=inv3(M);if(!Mi)return;const P2=(u,v)=>apply(M,u,v),tol=12*p.sc;
+  let hit=null;const cs=[.5+(b.cx||0)-b.sep,.5+(b.cx||0)+b.sep];
+  for(const [k,u] of cs.entries()){const [x,y]=P2(u,b.y),[x2]=P2(u+b.size,b.y),R=Math.abs(x2-x),d=Math.hypot(p.x-x,p.y-y);if(d<tol){hit={k:'pt',side:k};break;}if(Math.abs(d-R)<tol){hit={k:'rim',side:k};break;}}
+  const nearLine=v=>{for(let i=0;i<=40;i++){const [x,y]=P2(-.1+1.2*i/40,v);if(Math.hypot(p.x-x,p.y-y)<tol)return true;}return false;};
+  if(!hit&&nearLine(b.belly))hit={k:'belly'};if(!hit&&nearLine(b.y))hit={k:'line'};if(!hit)return;
+  e.stopImmediatePropagation();e.preventDefault();view.setPointerCapture(e.pointerId);BDRAG={...hit,t,Mi,b0:b};},true); // capture: runs before the photo's other tools
+view.addEventListener('pointermove',e=>{if(!BDRAG)return;e.stopImmediatePropagation();const p=canvasPt(e),[u,v]=apply(BDRAG.Mi,p.x,p.y),b=BDRAG.b0,cl=(x,a,c)=>Math.max(a,Math.min(c,x));let patch={};
+  if(BDRAG.k==='pt'){const other=BDRAG.side?.5+(b.cx||0)-b.sep:.5+(b.cx||0)+b.sep,sep=cl(Math.abs(u-other)/2,.08,.6);patch={y:cl(v,0,.75),sep,cx:cl((u+other)/2-.5,-.3,.3)};}
+  else if(BDRAG.k==='rim'){const c=BDRAG.side?.5+(b.cx||0)+b.sep:.5+(b.cx||0)-b.sep;patch={size:cl(Math.hypot(u-c,(v-b.y)/1.3),.08,.65)};}
+  else if(BDRAG.k==='belly')patch={belly:cl(v,Math.max(.25,b.y+.05),1.3)};else patch={y:cl(v,0,.75)};
+  const all=LS.get('bust',{});all[BDRAG.t.id]={...bustOf(BDRAG.t),...patch,auto:false};LS.set('bust',all);BDRAG.b0={...BDRAG.b0,...patch};bustUI();scheduleRender();},true);
+const bEnd=()=>{if(BDRAG){BDRAG=null;try{renderThumbs();}catch(e){}}};view.addEventListener('pointerup',bEnd);view.addEventListener('pointercancel',bEnd);
 bustUI();thbUI();
 setSlot('front');renderAll();initStore().then(colRestoreCheck).catch(()=>{CQ.restored=true;});
 })();
