@@ -696,9 +696,9 @@ function bustSet(t,patch){const all=LS.get('bust',{});all[bustKey(t)]={...bustOf
 function bustReset(t){const all=LS.get('bust',{});delete all[bustKey(t)];LS.set('bust',all);}
 const BZC=new Map();
 
-/* Auto-fit from body detection. Shoulders give the torso: its centre line and width (0.8 x the shoulder-joint spacing, half each
-   side). The turn comes from which shoulder is nearer the camera (MediaPipe depth, scaled down; small leans count as straight).
-   On a turned body the breastbone and both bust points are found by turning the torso (bust points 40% of the way out from the
+/* Auto-fit from body detection. Shoulders and hips give the torso: its centre line and width (1.4 x the shoulder-joint spacing, half each
+   side; never under 0.6 print-area widths each side, so a low guess can't cut the print off). The turn comes from which shoulder is nearer the camera (MediaPipe depth, scaled down; small leans count as straight).
+   On a turned body the breastbone and both bust points are found by turning the torso (bust points 32% of the way out from the
    breastbone); the bust seen in profile at the far edge then comes out of the model by itself. Bust line 29% of the way from
    shoulders to hips, size 0.3 shoulder spacings, belly line 90% of the way to the hips. Checked against the guide Dakota set by eye
    on female-model-outdoor-mockup (turn, breastbone and bust points matched within a few %). */
@@ -706,10 +706,10 @@ async function bustAutoFit(t){await ensureFit(t);const r=await poseOf(t),L=r&&r.
   const Mq=sq2quad(t.quad.map(p=>[p.x,p.y])),Mi=inv3(Mq);if(!Mi)return null;const toA=(x,y)=>apply(Mi,x,y),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
   const sh={x:(L[11].x+L[12].x)/2,y:(L[11].y+L[12].y)/2},hy=(L[23].y+L[24].y)/2,T=hy-sh.y,SW=Math.abs(L[11].x-L[12].x);if(!(T>.02)||!(SW>.02))return null;
   const raw=Math.atan2(L[11].z-L[12].z,Math.abs(L[11].x-L[12].x))*180/Math.PI,th=(Math.abs(raw)<25?0:raw*.3)*Math.PI/180; // th > 0 = left of the photo nearer
-  const ax=(sh.x+(L[23].x+L[24].x)/2)/2,yI=sh.y+.29*T,Ri=.4*SW,ab=Math.asin(.4),X=a=>ax+Ri*Math.sin(th+a),u=x=>toA(x,yI)[0]; // torso centre line: halfway between the shoulders' and hips' centres
+  const ax=(sh.x+(L[23].x+L[24].x)/2)/2,yI=sh.y+.29*T,Ri=.7*SW,ab=Math.asin(.32),X=a=>ax+Ri*Math.sin(th+a),u=x=>toA(x,yI)[0]; // torso centre line: halfway between the shoulders' and hips' centres
   const uL=u(X(-ab)),uR=u(X(ab)),uS=u(X(0)),Ru=Math.abs(u(ax+Ri)-u(ax-Ri))/2,rm=Math.abs(u(X(-ab)+.3*SW)-uL),bl=toA(sh.x,sh.y+.9*T),c0=toA(sh.x,yI);
   return {amt:1,y:cl(c0[1],0,.75),sep:cl(Math.abs(uR-uL)/2,.08,.6),size:cl(rm,.08,.65),belly:cl(bl[1],.25,1.3),cx:cl((uL+uR)/2-.5,-.4,.4),
-    torso:cl(Ru,.3,1.5),sx:cl(uS-.5,-.4,.4),turn:Math.round(cl(((t.chestTurn||0)-th)*180/Math.PI,-60,60)),tent:.7,shadow:.43,auto:true};}
+    torso:cl(Ru,.6,1.5),sx:cl(uS-.5,-.4,.4),turn:Math.round(cl(((t.chestTurn||0)-th)*180/Math.PI,-60,60)),tent:.7,shadow:.43,auto:true};}
 async function bustAutoEnsure(t){if(!t||t.vt||sexOf(t)!=='women'||viewOf(t)!=='front'||t.scene||isSide(t)||BAUTO.has(t.id))return;if((LS.get('bust',{})||{})[t.id])return;
   if(!BAUTOP.has(t.id))BAUTOP.set(t.id,(async()=>{let v=null;try{v=await bustAutoFit(t);}catch(e){}BAUTO.set(t.id,v);})());await BAUTOP.get(t.id);}
 function bustGrid(b,A,uc,va,TV){const key=[b.amt,b.y,b.sep,b.size,b.cx||0,b.torso||0,b.sx||0,b.tent,b.belly,b.shadow,TV?TV.th.toFixed(3):'',A.toFixed(4),uc.toFixed(4),va.toFixed(4)].join('|');if(BZC.has(key))return BZC.get(key);
