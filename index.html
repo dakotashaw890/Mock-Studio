@@ -713,7 +713,7 @@ async function bustAutoFit(t){await ensureFit(t);const r=await poseOf(t),L=r&&r.
 async function bustAutoEnsure(t){if(!t||t.vt||sexOf(t)!=='women'||viewOf(t)!=='front'||t.scene||isSide(t)||BAUTO.has(t.id))return;if((LS.get('bust',{})||{})[t.id])return;
   if(!BAUTOP.has(t.id))BAUTOP.set(t.id,(async()=>{let v=null;try{v=await bustAutoFit(t);}catch(e){}BAUTO.set(t.id,v);})());await BAUTOP.get(t.id);}
 function bustGrid(b,A,uc,va,TV){const key=[b.amt,b.y,b.sep,b.size,b.cx||0,b.stretch==null?1:b.stretch,b.torso||0,b.sx||0,b.tent,b.belly,b.shadow,TV?TV.th.toFixed(3):'',A.toFixed(4),uc.toFixed(4),va.toFixed(4)].join('|');if(BZC.has(key))return BZC.get(key);
-  const H=b.amt*.32,c1=.5+(b.cx||0)-b.sep,c2=.5+(b.cx||0)+b.sep,rx=Math.max(.05,b.size),vy=b.y,ryU=rx*A*1.25,ryD=rx*A*.8,vb=Math.max(vy+.05,b.belly),tn=b.tent;
+  const H=b.amt*.22,c1=.5+(b.cx||0)-b.sep,c2=.5+(b.cx||0)+b.sep,rx=Math.max(.05,b.size),vy=b.y,ryU=rx*A*1.25,ryD=rx*A*.8,vb=Math.max(vy+.05,b.belly),tn=b.tent;
   const ph=u=>u>=c1&&u<=c2?1:Math.exp(-Math.pow((u<c1?c1-u:u-c2)/rx,2)*1.6);           // across: full between the two apexes, rounding off outside
   const pv=v=>{const d=v-vy,ry=d<0?ryU:ryD;return Math.exp(-(d/ry)*(d/ry)*1.6);};          // down: gentle on top, steeper underneath
   const zf=(u,v)=>{let k=pv(v);if(v>vy)k=Math.max(k,tn*Math.max(0,1-(v-vy)/(vb-vy)));return H*ph(u)*k;};
@@ -760,7 +760,7 @@ function bustGrid(b,A,uc,va,TV){const key=[b.amt,b.y,b.sep,b.size,b.cx||0,b.stre
   /* Stretch over the bust: a fitted shirt is pulled over each breast and that part is nearer the camera, so the print there shows a
      little bigger, swelling out from each bust point and easing back to normal at the edge of the breast (what a "spherize" does in
      Photoshop). This is what makes lettering look like it sits on a curve once the guide is on the real bust. */
-  const mS=b.amt*(b.stretch==null?1:b.stretch)*.3,fb=f;
+  const mS=b.amt*(b.stretch==null?1:b.stretch)*.35,fb=f;
   if(mS>.002){const ry=rx*A*.95,cs=[c1,c2];f=(u,v)=>{let uu=u,vv=v;for(const c of cs){const du=uu-c,dv=vv-vy,g=Math.exp(-(du*du/(rx*rx)+dv*dv/(ry*ry))*1.1),k=1+mS*g;uu=c+du/k;vv=vy+dv/k;}const q=fb(uu,vv);if(q&&mS>.002){const du=u-(Math.abs(u-c1)<Math.abs(u-c2)?c1:c2),dv=v-vy,g=Math.exp(-(du*du/(rx*rx)+dv*dv/(ry*ry))*1.1);q[2]*=1+.06*g*Math.min(1,mS*3)*(dv<0?1:-.5);}return q;};}
   f.turned=!!TV;if(BZC.size>40)BZC.clear();BZC.set(key,f);return f;}
 let slot='front', verSeq=0;
