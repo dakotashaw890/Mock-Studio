@@ -700,7 +700,7 @@ const BZC=new Map();
    side; never under 0.6 print-area widths each side, so a low guess can't cut the print off). The turn comes from which shoulder is nearer the camera (MediaPipe depth, scaled down; small leans count as straight).
    On a turned body the breastbone and both bust points are found by turning the torso (bust points 32% of the way out from the
    breastbone); the bust seen in profile at the far edge then comes out of the model by itself. Bust line 29% of the way from
-   shoulders to hips, size 0.3 shoulder spacings, belly line 90% of the way to the hips. Checked against the guide Dakota set by eye
+   shoulders to hips, size 0.3 shoulder spacings, belly line 75% of the way to the hips (the waist). Checked against the guide Dakota set by eye
    on female-model-outdoor-mockup (turn, breastbone and bust points matched within a few %). */
 async function bustAutoFit(t){await ensureFit(t);const r=await poseOf(t),L=r&&r.poseLandmarks;if(!L||!t.quad)return null;
   const Mq=sq2quad(t.quad.map(p=>[p.x,p.y])),Mi=inv3(Mq);if(!Mi)return null;const toA=(x,y)=>apply(Mi,x,y),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -710,7 +710,7 @@ async function bustAutoFit(t){await ensureFit(t);const r=await poseOf(t),L=r&&r.
   let XP=X;try{const S=await bustSilOf(t);if(S){let i=0,bd=1e9;S.ys.forEach((y,k)=>{if(Math.abs(y-yI)<bd){bd=Math.abs(y-yI);i=k;}}); // with the shirt's real outline: put the torso on it, turned
       const ct=Math.cos(th),st=Math.sin(th),tzU=v=>.6*Math.pow(Math.max(0,1-Math.pow(Math.abs(v),2.6)),1/2.6);let m0=1e9,m1=-1e9;for(let k=0;k<=400;k++){const v=-1+2*k/400,x=v*ct+tzU(v)*st;m0=Math.min(m0,x);m1=Math.max(m1,x);}
       const Rr=(S.xr[i]-S.xl[i])/(m1-m0),Xa=S.xl[i]-Rr*m0;XP=a=>{const v=Math.sin(a)*1.2;return Xa+Rr*(v*ct+tzU(v)*st);};}}catch(e){}
-  const uL=u(XP(-ab)),uR=u(XP(ab)),uS=u(XP(0)),Ru=Math.abs(u(ax+Ri)-u(ax-Ri))/2,rm=Math.abs(u(XP(-ab)+.3*SW)-uL),bl=toA(sh.x,sh.y+.9*T),c0=toA(sh.x,yI);
+  const uL=u(XP(-ab)),uR=u(XP(ab)),uS=u(XP(0)),Ru=Math.abs(u(ax+Ri)-u(ax-Ri))/2,rm=Math.abs(u(XP(-ab)+.3*SW)-uL),bl=toA(sh.x,sh.y+.75*T),c0=toA(sh.x,yI);
   return {amt:1,y:cl(c0[1],0,.75),sep:cl(Math.abs(uR-uL)/2,.08,.6),size:cl(rm,.08,.65),belly:cl(bl[1],.25,1.3),cx:cl((uL+uR)/2-.5,-.4,.4),
     torso:cl(Ru,.6,1.5),sx:cl(uS-.5,-.4,.4),turn:Math.round(cl(((t.chestTurn||0)-th)*180/Math.PI,-60,60)),tent:.7,shadow:.43,auto:true};}
 /* The shirt's real outline, row by row (normalized image coords), from the clothes segmenter: start at the torso's centre line
@@ -792,6 +792,10 @@ function bustGrid(b,A,uc,va,TV){const th=TV?TV.th:0;
      centre line, but doesn't move the outline itself. */
   const IX=new Float32Array(n),IY=new Float32Array(n),IZ=new Float32Array(n),SH=new Float32Array(n),pb=H>.001?.05/H:0;
   for(let k=0;k<n;k++){const j=(k/NX)|0,T=RT[j],bx=P3[k*3],by=P3[k*3+1],t0=TZ[k],z=P3[k*3+2],x=T.Xa+bx*ct+t0*st,m=1+pb*(z-t0)*ct;IX[k]=T.Xa+(x-T.Xa)*m;IY[k]=by;IZ[k]=-bx*st+z*ct;}
+  /* columns stay straight: each row's fabric position is measured from the photo column through the design's centre, so a torso
+     outline that drifts sideways with height (hair, an arm, a lean) can't shear the print */
+  for(let j=0;j<NY;j++){const r0=j*NX;let fx=null;for(let i=0;i<NX-1;i++){const a1=IX[r0+i],a2=IX[r0+i+1];if((a1-uc)*(a2-uc)<=0&&a1!==a2){const t2=(uc-a1)/(a2-a1);fx=F[(r0+i)*2]+(F[(r0+i+1)*2]-F[(r0+i)*2])*t2;break;}}
+    if(fx!==null)for(let i=0;i<NX;i++)F[(r0+i)*2]-=fx;}
   const ks=b.shadow*1.1;
   for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const k=j*NX+i,kl=j*NX+Math.max(0,i-1),kr=j*NX+Math.min(NX-1,i+1),ku=Math.max(0,j-1)*NX+i,kd=Math.min(NY-1,j+1)*NX+i;
     const tx=[P3[kr*3]-P3[kl*3],P3[kr*3+1]-P3[kl*3+1],P3[kr*3+2]-P3[kl*3+2]],ty=[P3[kd*3]-P3[ku*3],P3[kd*3+1]-P3[ku*3+1],P3[kd*3+2]-P3[ku*3+2]];
