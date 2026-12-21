@@ -924,7 +924,7 @@ function composite(pack,quadN,ctx,arcIn,outIn,areaIn,sm){curArc=arcIn||0;
     hE=new Float32Array(raw.length).fill(NaN);const R=4;
     for(let i=0;i<raw.length;i++){const vals=[];for(let j=i-R;j<=i+R;j++)if(j>=0&&j<raw.length&&!isNaN(raw[j]))vals.push(raw[j]);if(vals.length>=R){vals.sort((a,b)=>a-b);const m=vals[vals.length>>1];if(m>.5&&m<2.2)hE[i]=m;}}
   }
-  else if(sm&&sm.front){
+  else if(sm&&sm.front&&!sm.vt){ // (thumbnail: no brightness-based arm edge; Hide print off the shirt trims it instead)
     const thr=fThr-.04, qw=(topW+botW)/2, run=Math.max(2,Math.round(qw*.03)), raw=new Float32Array(maxY-minY+1).fill(NaN);
     const xAt=v=>apply(M,.5,v)[0];
     for(let y=minY;y<=maxY;y++){const sy=y+.5;
@@ -945,7 +945,7 @@ function composite(pack,quadN,ctx,arcIn,outIn,areaIn,sm){curArc=arcIn||0;
       let du,cv=1-(2*u-1)*(2*u-1),eA=1;
       if(gRef){const j=i*4,dd=Math.abs(data[j]-gRef[0])+Math.abs(data[j+1]-gRef[1])+Math.abs(data[j+2]-gRef[2]);if(dd>gTol*1.35)continue;if(dd>gTol)eA*=(gTol*1.35-dd)/(gTol*.35);}
       if(sm){let uc=.5;if(hE){const ed=hE[y-minY],eo=isNaN(ed)?1:sm.side?Math.min(2.2,Math.max(.6,ed)):Math.min(1.04,Math.max(.8,ed));uc=dS>0?eo-AR:1-eo+AR;}
-        if(sm.front&&L[i]>fThr+.22)continue; // never print on skin or background
+        if(sm.front&&!sm.vt&&L[i]>fThr+.22)continue; // never print on skin or background (thumbnail: Hide print off the shirt does this)
         if(sm.fmask&&!sm.fmask((x+.5)/w,(y+.5)/h))continue;
         if(sideF){if(!sideF.base(x,y))continue;eA=sideF.soft(x,y);if(eA<=.02)continue;} // side view: only on the shirt, even against a dark background; soft at the outline
         if(sm.clip&&(x-sm.clip.x)*sm.clip.d<=0)continue; // chest seen from the side: hidden behind the arm
@@ -1099,7 +1099,7 @@ function maskBack(out,snap,mk,pack){const o=out.data,{w,h}=pack,f=(x,y)=>mk.at(x
 function renderTo(pack,t,ctx,edit){
   const out=new ImageData(new Uint8ClampedArray(pack.data),pack.w,pack.h);
   const L=layersOf(t).slice(); if(edit&&!L.some(l=>l[0]===edit.slot))L.push([edit.slot,edit.quad,.12]);
-  for(const [s,q,arc] of L){const qq=edit&&edit.slot===s?edit.quad:q;if(!qq||!designs[s])continue;curFlat=!!t.scene;const TRN=s==='front'&&isSide(t)&&turnedOn(t);CAPTURN=TRN;const DRW=drawnOn(t,s)||!!(edit&&edit.slot===s);GUARD=!DRW&&viewOf(t)==='front'&&!!t._facing&&(s==='front'||s===t._facing)&&!(!occOff(t)&&occBrush(t)); /* old colour check that keeps ink on the shirt: skipped once the photo has hide-outside-shirt or brush work, because it also cut the print where light catches a black shirt */const MKT=TRN?sideMasks.get(t.id):null,SNAP=MKT?new Uint8ClampedArray(out.data):null;curTurn=TRN?(viewOf(t)==='left'?-1:1)*TURN_RAD:s==='front'&&!(edit&&edit.slot==='front')&&typeof t.chestTurn==='number'?t.chestTurn:0;withSlot(s,()=>composite(pack,qq,ctx,arc,out,areaInches(t,s),s==='back'||(t.vt&&s!=='front'&&!(turnOf(t,s)>0))?null:s==='front'?(TRN?null:isSide(t)&&t.chestQ?{front:true,side:true,own:!!t._sfOwn,women:t.group==='women'||t.sex==='women',mask:sideMasks.get(t.id)||null,dS:viewOf(t)==='left'?-1:1,turn:turnOf(t,'front'),clip:t.chestClip?{x:t.chestClip.x*pack.w,y:t.chestClip.y*pack.h,d:viewOf(t)==='left'?-1:1}:null}:null):(DRW?{front:false,noHem:true,fmask:null,turn:(edit&&edit.slot===s&&typeof edit.turn==='number'?edit.turn:turnOf(t,s))-turnDefault(t,s)}:{front:viewOf(t)==='front'&&t._facing!==s,noHem:viewOf(t)==='front'&&(t._facing===s||!!t.vt),fmask:viewOf(t)==='front'&&!(t._facing===s&&!t._maskExact)?fitMasks.get(t.id)||null:null,turn:(edit&&edit.slot===s&&typeof edit.turn==='number'?edit.turn:turnOf(t,s))})),t);if(MKT)maskBack(out,SNAP,MKT,pack);}
+  for(const [s,q,arc] of L){const qq=edit&&edit.slot===s?edit.quad:q;if(!qq||!designs[s])continue;curFlat=!!t.scene;const TRN=s==='front'&&isSide(t)&&turnedOn(t);CAPTURN=TRN;const DRW=drawnOn(t,s)||!!(edit&&edit.slot===s);GUARD=!DRW&&viewOf(t)==='front'&&!!t._facing&&(s==='front'||s===t._facing)&&!(!occOff(t)&&occBrush(t)); /* old colour check that keeps ink on the shirt: skipped once the photo has hide-outside-shirt or brush work, because it also cut the print where light catches a black shirt */const MKT=TRN?sideMasks.get(t.id):null,SNAP=MKT?new Uint8ClampedArray(out.data):null;curTurn=TRN?(viewOf(t)==='left'?-1:1)*TURN_RAD:s==='front'&&!(edit&&edit.slot==='front')&&typeof t.chestTurn==='number'?t.chestTurn:0;withSlot(s,()=>composite(pack,qq,ctx,arc,out,areaInches(t,s),s==='back'||(t.vt&&s!=='front'&&!(turnOf(t,s)>0))?null:s==='front'?(TRN?null:isSide(t)&&t.chestQ?{front:true,side:true,own:!!t._sfOwn,women:t.group==='women'||t.sex==='women',mask:sideMasks.get(t.id)||null,dS:viewOf(t)==='left'?-1:1,turn:turnOf(t,'front'),clip:t.chestClip?{x:t.chestClip.x*pack.w,y:t.chestClip.y*pack.h,d:viewOf(t)==='left'?-1:1}:null}:null):(DRW?{front:false,noHem:true,fmask:null,turn:(edit&&edit.slot===s&&typeof edit.turn==='number'?edit.turn:turnOf(t,s))-turnDefault(t,s)}:{vt:!!t.vt,front:viewOf(t)==='front'&&t._facing!==s,noHem:viewOf(t)==='front'&&(t._facing===s||!!t.vt),fmask:viewOf(t)==='front'&&!(t._facing===s&&!t._maskExact)?fitMasks.get(t.id)||null:null,turn:(edit&&edit.slot===s&&typeof edit.turn==='number'?edit.turn:turnOf(t,s))})),t);if(MKT)maskBack(out,SNAP,MKT,pack);}
   occApply(t,pack,out);
   ctx.putImageData(out,0,0);
 }
@@ -2977,15 +2977,36 @@ function thPreviewSoon(){clearTimeout(thPT);thPT=setTimeout(()=>thPreview(false)
 /* clothes mask for a thumbnail photo (same MediaPipe clothes finder as Auto-hide): the print only shows on fabric, never on the background, skin or tattoos */
 function thEnsureMask(s){const S=TH[s];if(!S.img)return Promise.resolve(null);if(S.maskP&&S.maskFor===S.url)return S.maskP;S.maskFor=S.url;S.cloth=null;
   S.maskP=(async()=>{try{const seg=await loadSeg(),[w,h]=fitSize(S.img.naturalWidth,S.img.naturalHeight,1024),r=seg.segment(drawScaled(S.img,w,h)),cm=r.confidenceMasks[4];
-      const m={w:cm.width,h:cm.height,f:cm.getAsFloat32Array().slice()};if(r.close)r.close();if(S.maskFor!==S.url)return null;S.cloth=m;
+      const m={w:cm.width,h:cm.height,f:cm.getAsFloat32Array().slice()};
+      {const nf=new Float32Array(m.f.length);for(const ci of [0,1,2,3]){const c=r.confidenceMasks[ci];if(!c)continue;const a=c.getAsFloat32Array();for(let q=0;q<nf.length;q++)if(a[q]>nf[q])nf[q]=a[q];}m.nf=nf;} // background, hair, skin: what is surely not the shirtif(r.close)r.close();if(S.maskFor!==S.url)return null;S.cloth=m;
       if(s===thCur()){TH.key='';TH.comp=null;thUI();thPreview(true);}return m;}catch(e){S.maskErr=true;if(s===thCur())thUI();return null;}})();return S.maskP;}
-// keep print pixels only where the mask says clothing (soft edge), so a logo pushed past the sleeve fades out instead of sitting on the background
-function thClip(x,base,W,H,m){const id=x.getImageData(0,0,W,H),o=id.data,sx=m.w/W,sy=m.h/H;
-  for(let y=0;y<H;y++){const fy=Math.min(m.h-1.001,Math.max(0,(y+.5)*sy-.5)),y0=fy|0,ty=fy-y0;
-    for(let i=0;i<W;i++){const k=(y*W+i)*4;if(o[k]===base[k]&&o[k+1]===base[k+1]&&o[k+2]===base[k+2])continue;
-      const fx=Math.min(m.w-1.001,Math.max(0,(i+.5)*sx-.5)),x0=fx|0,tx=fx-x0,j=y0*m.w+x0,f=m.f;
-      const c=(f[j]*(1-tx)+f[j+1]*tx)*(1-ty)+(f[j+m.w]*(1-tx)+f[j+m.w+1]*tx)*ty,a=Math.max(0,Math.min(1,(c-.3)/.4));if(a>=1)continue;
-      for(let q=0;q<3;q++)o[k+q]=base[k+q]+(o[k+q]-base[k+q])*a;}}
+// keep print pixels only on the shirt. The clothes mask is soft and stops short of the sleeve's real edge (it cut the shoulder logo
+// a few pixels inside the sleeve), so near the mask edge the photo itself decides: a pixel that looks like this shirt's fabric keeps the print.
+function thClothGrow(m){if(m.g)return m.g;const R=Math.max(3,Math.round(m.w*.05)),W=m.w,H=m.h,f=m.f,t=new Float32Array(W*H),g=new Float32Array(W*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=0;for(let k=Math.max(0,x-R),e=Math.min(W-1,x+R);k<=e;k++){const c=f[y*W+k];if(c>v)v=c;}t[y*W+x]=v;}
+  for(let x=0;x<W;x++)for(let y=0;y<H;y++){let v=0;for(let k=Math.max(0,y-R),e=Math.min(H-1,y+R);k<=e;k++){const c=t[k*W+x];if(c>v)v=c;}g[y*W+x]=v;}
+  return m.g=g;}
+function thClip(x,base,W,H,m){const id=x.getImageData(0,0,W,H),o=id.data,sx=m.w/W,sy=m.h/H,g=thClothGrow(m);
+  const at=(arr,i,y)=>{const fy=Math.min(m.h-1.001,Math.max(0,(y+.5)*sy-.5)),y0=fy|0,ty=fy-y0,fx=Math.min(m.w-1.001,Math.max(0,(i+.5)*sx-.5)),x0=fx|0,tx=fx-x0,j=y0*m.w+x0;
+    return (arr[j]*(1-tx)+arr[j+1]*tx)*(1-ty)+(arr[j+m.w]*(1-tx)+arr[j+m.w+1]*tx)*ty;};
+  const chg=k=>o[k]!==base[k]||o[k+1]!==base[k+1]||o[k+2]!==base[k+2];
+  // where the print is, grown by the same margin the mask is grown by
+  let x0=W,y0=H,x1=-1,y1=-1;for(let y=0;y<H;y++)for(let i=0;i<W;i++)if(chg((y*W+i)*4)){if(i<x0)x0=i;if(i>x1)x1=i;if(y<y0)y0=y;if(y>y1)y1=y;}
+  if(x1<0)return;const R=Math.ceil(W*.055);x0=Math.max(0,x0-R);y0=Math.max(0,y0-R);x1=Math.min(W-1,x1+R);y1=Math.min(H-1,y1+R);
+  // colour samples around the print from the photo itself: this shirt's fabric (mask sure it's clothing; lit folds included)
+  // and what isn't fabric (mask sure it isn't: skin, background). Near the mask's soft edge each pixel goes with whichever it looks like.
+  const fab=[],non=[],st=Math.max(1,Math.round(Math.sqrt((x1-x0+1)*(y1-y0+1)/3000)));
+  for(let y=y0;y<=y1;y+=st)for(let i=x0;i<=x1;i+=st){const c=at(m.f,i,y),k=(y*W+i)*4;if(c>.85)fab.push([base[k],base[k+1],base[k+2]]);else if(c<.08&&(m.nf?at(m.nf,i,y)>.85:true)&&at(g,i,y)>.15)non.push([base[k],base[k+1],base[k+2]]);}
+  const thin=(a,n)=>{if(a.length<=n)return a;const r=[],d=a.length/n;for(let q=0;q<n;q++)r.push(a[Math.floor(q*d)]);return r;};
+  const F=thin(fab,250),N=thin(non,250),near=(set,r,gg,b)=>{let best=1e9;for(const p of set){const d=Math.abs(p[0]-r)+Math.abs(p[1]-gg)+Math.abs(p[2]-b);if(d<best)best=d;}return best;};
+  const useCol=F.length>=20;
+  for(let y=y0;y<=y1;y++)for(let i=x0;i<=x1;i++){const k=(y*W+i)*4;if(!chg(k))continue;
+    let a=Math.max(0,Math.min(1,(at(m.f,i,y)-.3)/.4));
+    if(a<1&&useCol){const nr=Math.max(0,Math.min(1,(at(g,i,y)-.15)/.3)); // within ~5% of the image of what the mask calls clothing
+      if(nr>0){const dF=near(F,base[k],base[k+1],base[k+2]),dN=N.length?near(N,base[k],base[k+1],base[k+2]):1e9;
+        const look=dF<=12?1:Math.max(0,Math.min(1,(dN-dF)/(dN+dF+1)*3+.5)); // 1 = clearly fabric, 0 = clearly skin/background
+        a=Math.max(a,Math.min(nr,look));}}
+    if(a>=1)continue;for(let q=0;q<3;q++)o[k+q]=base[k+q]+(o[k+q]-base[k+q])*a;}
   x.putImageData(id,0,0);}
 async function thSet(s,blob,save){const S=TH[s],url=URL.createObjectURL(blob),img=await loadImage(url);if(S.url)URL.revokeObjectURL(S.url);S.url=url;S.img=img;S.fit=await thFitAny(img);TH.key='';TH.comp=null;thEnsureMask(s);
   if(save){thAdjSet(s,{ox:0,oy:0}); // a new photo starts with the default frame
