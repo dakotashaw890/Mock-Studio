@@ -688,7 +688,7 @@ let curArc=0,curBust=null;
    two bust domes bridged across the cleavage (a shirt spans that gap), then from the bust line the fabric either clings back in
    or "tents" straight down to where it meets the belly, and is flat below that. The print lies on that surface, so it is mapped by
    arc length (squeezed where the surface slopes away from the camera) and lit by its slope (darker under the bust). */
-const BUST_DEF={amt:1,y:.42,sep:.35,size:.38,tent:.7,belly:1,shadow:.43,side:0,turn:0,cx:0,torso:.75,sx:0}; // fallback when body detection has nothing: the shape tuned by hand on the studio's women photos
+const BUST_DEF={amt:1,y:.42,sep:.35,size:.38,tent:.7,belly:1,shadow:.43,side:0,turn:0,cx:0,torso:.75,sx:0,stretch:1}; // fallback when body detection has nothing: the shape tuned by hand on the studio's women photos
 const BAUTO=new Map(),BAUTOP=new Map();
 const bustKey=t=>t.bustKey||t.id;
 function bustOf(t){const b=(LS.get('bust',{})||{})[bustKey(t)];if(b)return {...BUST_DEF,...b};if(sexOf(t)!=='women')return {...BUST_DEF,amt:0};const a=BAUTO.get(bustKey(t));return a?{...BUST_DEF,...a}:{...BUST_DEF};}
@@ -712,7 +712,7 @@ async function bustAutoFit(t){await ensureFit(t);const r=await poseOf(t),L=r&&r.
     torso:cl(Ru,.6,1.5),sx:cl(uS-.5,-.4,.4),turn:Math.round(cl(((t.chestTurn||0)-th)*180/Math.PI,-60,60)),tent:.7,shadow:.43,auto:true};}
 async function bustAutoEnsure(t){if(!t||t.vt||sexOf(t)!=='women'||viewOf(t)!=='front'||t.scene||isSide(t)||BAUTO.has(t.id))return;if((LS.get('bust',{})||{})[t.id])return;
   if(!BAUTOP.has(t.id))BAUTOP.set(t.id,(async()=>{let v=null;try{v=await bustAutoFit(t);}catch(e){}BAUTO.set(t.id,v);})());await BAUTOP.get(t.id);}
-function bustGrid(b,A,uc,va,TV){const key=[b.amt,b.y,b.sep,b.size,b.cx||0,b.torso||0,b.sx||0,b.tent,b.belly,b.shadow,TV?TV.th.toFixed(3):'',A.toFixed(4),uc.toFixed(4),va.toFixed(4)].join('|');if(BZC.has(key))return BZC.get(key);
+function bustGrid(b,A,uc,va,TV){const key=[b.amt,b.y,b.sep,b.size,b.cx||0,b.stretch==null?1:b.stretch,b.torso||0,b.sx||0,b.tent,b.belly,b.shadow,TV?TV.th.toFixed(3):'',A.toFixed(4),uc.toFixed(4),va.toFixed(4)].join('|');if(BZC.has(key))return BZC.get(key);
   const H=b.amt*.32,c1=.5+(b.cx||0)-b.sep,c2=.5+(b.cx||0)+b.sep,rx=Math.max(.05,b.size),vy=b.y,ryU=rx*A*1.25,ryD=rx*A*.8,vb=Math.max(vy+.05,b.belly),tn=b.tent;
   const ph=u=>u>=c1&&u<=c2?1:Math.exp(-Math.pow((u<c1?c1-u:u-c2)/rx,2)*1.6);           // across: full between the two apexes, rounding off outside
   const pv=v=>{const d=v-vy,ry=d<0?ryU:ryD;return Math.exp(-(d/ry)*(d/ry)*1.6);};          // down: gentle on top, steeper underneath
@@ -757,6 +757,11 @@ function bustGrid(b,A,uc,va,TV){const key=[b.amt,b.y,b.sep,b.size,b.cx||0,b.tors
     const L2=(a,u,v)=>{const gx=Math.max(0,Math.min(NU-1.001,(u-U0)/du)),gy=Math.max(0,Math.min(NV-1.001,(v-V0)/dv)),i=gx|0,j=gy|0,tx=gx-i,ty=gy-j,k=j*NU+i,
       p=[a[k],a[k+1],a[k+NU],a[k+NU+1]];if(p.some(isNaN))return NaN;return (p[0]*(1-tx)+p[1]*tx)*(1-ty)+(p[2]*(1-tx)+p[3]*tx)*ty;};
     f=(u,v)=>{const tu=L2(TU,u,v);if(isNaN(tu))return null;const q=f0(tu,v);return [tu,q[1],q[2]*L2(TF,u,v),1];};}
+  /* Stretch over the bust: a fitted shirt is pulled over each breast and that part is nearer the camera, so the print there shows a
+     little bigger, swelling out from each bust point and easing back to normal at the edge of the breast (what a "spherize" does in
+     Photoshop). This is what makes lettering look like it sits on a curve once the guide is on the real bust. */
+  const mS=b.amt*(b.stretch==null?1:b.stretch)*.3,fb=f;
+  if(mS>.002){const ry=rx*A*.95,cs=[c1,c2];f=(u,v)=>{let uu=u,vv=v;for(const c of cs){const du=uu-c,dv=vv-vy,g=Math.exp(-(du*du/(rx*rx)+dv*dv/(ry*ry))*1.1),k=1+mS*g;uu=c+du/k;vv=vy+dv/k;}const q=fb(uu,vv);if(q&&mS>.002){const du=u-(Math.abs(u-c1)<Math.abs(u-c2)?c1:c2),dv=v-vy,g=Math.exp(-(du*du/(rx*rx)+dv*dv/(ry*ry))*1.1);q[2]*=1+.06*g*Math.min(1,mS*3)*(dv<0?1:-.5);}return q;};}
   f.turned=!!TV;if(BZC.size>40)BZC.clear();BZC.set(key,f);return f;}
 let slot='front', verSeq=0;
 const viewOf=t=>t&&t.view||'front';
@@ -4044,7 +4049,7 @@ window.addEventListener('resize',()=>{if(editMode)scheduleRender();});
 
 /* Bust shape controls: one builder for the Studio (per photo) and the Shirt thumbnail (per slot) */
 const BUST_SL=[['amt','Bust amount',0,200,100,v=>Math.round(v*100)],['y','Bust height',0,75,100,v=>Math.round(v*100)],['sep','Bust width',8,60,100,v=>Math.round(v*100)],
-  ['size','Bust size',8,65,100,v=>Math.round(v*100)],['tent','Shirt hangs to belly',0,100,100,v=>Math.round(v*100)],['belly','Belly line',25,130,100,v=>Math.round(v*100)],['shadow','Shadow under bust',0,100,100,v=>Math.round(v*100)],['torso','Torso width (turned)',30,150,100,v=>Math.round(v*100)],['turn','Body turn (side nearer the camera ← / →)',-60,60,1,v=>v<-.4?'← '+Math.round(-v)+'°':v>.4?Math.round(v)+'° →':'0']];
+  ['size','Bust size',8,65,100,v=>Math.round(v*100)],['tent','Shirt hangs to belly',0,100,100,v=>Math.round(v*100)],['belly','Belly line',25,130,100,v=>Math.round(v*100)],['shadow','Shadow under bust',0,100,100,v=>Math.round(v*100)],['stretch','Stretch over bust',0,250,100,v=>Math.round(v*100)],['torso','Torso width (turned)',30,150,100,v=>Math.round(v*100)],['turn','Body turn (side nearer the camera ← / →)',-60,60,1,v=>v<-.4?'← '+Math.round(-v)+'°':v>.4?Math.round(v)+'° →':'0']];
 function bustCtl(pre,getT,changed){const box=$('#'+pre+'-sl');box.innerHTML=BUST_SL.map(([k,lab,mn,mx])=>`<label class="small">${lab}</label><button class="nb" data-bk="${k}" data-d="-1">−</button><input type="range" id="${pre}-${k}" min="${mn}" max="${mx}" step="1"><button class="nb" data-bk="${k}" data-d="1">+</button><span class="small" id="${pre}-${k}v"></span>`).join('');
   const set=(k,v)=>{const t=getT();if(!t)return;const d=BUST_SL.find(x=>x[0]===k),[,, mn,mx,sc]=d;v=Math.max(mn,Math.min(mx,v));bustSet(t,{[k]:v/sc});ui();changed();};
   for(const [k]of BUST_SL)$('#'+pre+'-'+k).addEventListener('input',e=>set(k,+e.target.value));
