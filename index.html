@@ -4019,8 +4019,8 @@ $('#f-view').onchange=e=>setGrid(e.target.value==='grid');
 window.addEventListener('resize',()=>{if(editMode)scheduleRender();});
 
 /* Bust shape controls: one builder for the Studio (per photo) and the Shirt thumbnail (per slot) */
-const BUST_SL=[['amt','Bust amount',0,100,100,v=>Math.round(v*100)],['y','Bust height',0,50,100,v=>Math.round(v*100)],['sep','Bust width',12,42,100,v=>Math.round(v*100)],
-  ['size','Bust size',12,40,100,v=>Math.round(v*100)],['tent','Shirt hangs to belly',0,100,100,v=>Math.round(v*100)],['belly','Belly line',25,100,100,v=>Math.round(v*100)],['shadow','Shadow under bust',0,100,100,v=>Math.round(v*100)],['turn','Body turn (near bust ← / →)',-40,40,1,v=>v<-.4?'← '+Math.round(-v)+'°':v>.4?Math.round(v)+'° →':'0']];
+const BUST_SL=[['amt','Bust amount',0,200,100,v=>Math.round(v*100)],['y','Bust height',0,75,100,v=>Math.round(v*100)],['sep','Bust width',8,60,100,v=>Math.round(v*100)],
+  ['size','Bust size',8,65,100,v=>Math.round(v*100)],['tent','Shirt hangs to belly',0,100,100,v=>Math.round(v*100)],['belly','Belly line',25,130,100,v=>Math.round(v*100)],['shadow','Shadow under bust',0,100,100,v=>Math.round(v*100)],['turn','Body turn (near bust ← / →)',-60,60,1,v=>v<-.4?'← '+Math.round(-v)+'°':v>.4?Math.round(v)+'° →':'0']];
 function bustCtl(pre,getT,changed){const box=$('#'+pre+'-sl');box.innerHTML=BUST_SL.map(([k,lab,mn,mx])=>`<label class="small">${lab}</label><button class="nb" data-bk="${k}" data-d="-1">−</button><input type="range" id="${pre}-${k}" min="${mn}" max="${mx}" step="1"><button class="nb" data-bk="${k}" data-d="1">+</button><span class="small" id="${pre}-${k}v"></span>`).join('');
   const set=(k,v)=>{const t=getT();if(!t)return;const d=BUST_SL.find(x=>x[0]===k),[,, mn,mx,sc]=d;v=Math.max(mn,Math.min(mx,v));bustSet(t,{[k]:v/sc});ui();changed();};
   for(const [k]of BUST_SL)$('#'+pre+'-'+k).addEventListener('input',e=>set(k,+e.target.value));
