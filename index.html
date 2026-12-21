@@ -782,7 +782,10 @@ function bustGrid(b,A,uc,va,TV){const th=TV?TV.th:0;
     for(let it=0;it<140;it++){acc.fill(0);cnt.fill(0);
       for(let e=0;e<E.length;e+=3){const a=E[e],c=E[e+1],L=E[e+2],dx=F[c*2]-F[a*2],dy=F[c*2+1]-F[a*2+1],d=Math.hypot(dx,dy)||1e-9,g=.5*(d-L)/d;
         acc[a*2]+=dx*g;acc[a*2+1]+=dy*g;acc[c*2]-=dx*g;acc[c*2+1]-=dy*g;cnt[a]++;cnt[c]++;}
-      for(let k=0;k<n;k++){const j=(k/NX)|0;if(j<jb0||j>jb1)continue;F[k*2]+=acc[k*2]/cnt[k]*1.6;F[k*2+1]+=acc[k*2+1]/cnt[k]*1.6;}}} // only the bust band moves; rows above and below are already exact
+      for(let k=0;k<n;k++){const j=(k/NX)|0;if(j<jb0||j>jb1)continue;F[k*2]+=acc[k*2]/cnt[k]*1.6;F[k*2+1]+=acc[k*2+1]/cnt[k]*1.6;}}
+    /* lines of lettering stay level: a printed tee's horizontal grain keeps text from dipping on one side, so each row keeps only a
+       third of its up/down unevenness (enough for a slight bow over the bust, not a tilt) */
+    for(let j=jb0;j<=jb1;j++){let m=0;for(let i=0;i<NX;i++)m+=F[(j*NX+i)*2+1];m/=NX;for(let i=0;i<NX;i++){const k=(j*NX+i)*2+1;F[k]=m+(F[k]-m)*.33;}}} // only the bust band moves; rows above and below are already exact
   // camera view: rotate, perspective boost, and the print anchored so the design's top-centre stays where it was placed
   /* where each point shows: the torso is turned in place, so its outline lands on the measured shirt edges. The bust adds depth
      (which way it faces, what hides what, the shading and the fabric length above) and a small perspective boost around each row's
