@@ -758,7 +758,7 @@ function bustGrid(b,A,uc,va,TV){const th=TV?TV.th:0;
   /* the torso at each height: with the measured outline, each row's torso is sized and centred so its turned outline lands exactly
      on the shirt's edges (Dakota's side drags add el / er); without one, the Torso width and breastbone settings are used */
   const rowT=by=>{if(SA){const e=silAt(SA,by*A),l=e[0]+(b.el||0),r2=e[1]+(b.er||0),R=Math.max(.08,(r2-l)/(m1-m0));return {R,D:.6*R,Xa:l-R*m0};}
-    const R=Math.max(.3,b.torso||.75),D=.6*R;return {R,D,Xa:.5+(b.sx||0)-D*st};};
+    const R=Math.max(.95,b.torso||.75),D=.6*R;return {R,D,Xa:.5+(b.sx||0)-D*st};}; // no outline found (e.g. the thumbnail): keep the torso wide enough that it can never cut the print
   const Yv=v=>v/A,yb=Yv(b.y),Yb=Math.max(yb+.05,Yv(b.belly)),rb=Math.max(.05,b.size);
   const tzR=(bx,T)=>T.D*Math.pow(Math.max(0,1-Math.pow(Math.abs(bx/T.R),2.6)),1/2.6); // a torso is flatter across the front than a circle and rounds off at the sides
   const TB=rowT(yb),bxOf=x=>{let bx=(x-TB.Xa)/Math.max(.2,ct);for(let k=0;k<12;k++){bx=Math.max(-TB.R*.999,Math.min(TB.R*.999,(x-TB.Xa-tzR(bx,TB)*st)/ct));}return bx;}; // guide x -> body position under it (bust row)
