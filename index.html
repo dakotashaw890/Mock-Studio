@@ -4006,11 +4006,11 @@ function bustCtl(pre,getT,changed){const box=$('#'+pre+'-sl');box.innerHTML=BUST
   $('#'+pre+'-guide').onchange=()=>changed();
   function ui(){const t=getT();$('#'+pre+'-box').style.display=t?'':'none';if(!t)return;const b=bustOf(t);for(const [k,,,,sc,fmt]of BUST_SL){$('#'+pre+'-'+k).value=Math.round(b[k]*sc);$('#'+pre+'-'+k+'v').textContent=fmt(b[k]);}}
   return ui;}
-const bustT=()=>{const t=curT();return t&&!GPE.on&&slot==='front'&&viewOf(t)==='front'&&!t.scene&&!isSide(t)?t:null;};
+const bustT=()=>{const t=curT();return t&&!GPE.on&&slot==='front'&&viewOf(t)==='front'&&!t.scene&&!isSide(t)&&sexOf(t)==='women'?t:null;}; // women's photos only
 const bustUI=bustCtl('bust',bustT,()=>scheduleRender());
-const thbT=()=>{const s=thCur();return TH[s]&&TH[s].img?{id:'__thumb',bustKey:'__thumb:'+s,sex:thSex(s)}:null;};
+const thbT=()=>{const s=thCur();return TH[s]&&TH[s].img&&thSex(s)==='women'?{id:'__thumb',bustKey:'__thumb:'+s,sex:thSex(s)}:null;};
 const thbUI=bustCtl('thb',thbT,()=>{TH.key='';thPreview(true);});
-let bustLast='';setInterval(()=>{const t=bustT(),k=(t?t.id:'')+'|'+slot+'|'+thCur();if(k!==bustLast){bustLast=k;bustUI();thbUI();}},400); // follow photo / slot / thumbnail model changes
+let bustLast='';setInterval(()=>{const t=bustT(),k=(t?t.id+(sexOf(t)||''):'')+'|'+slot+'|'+thCur()+'|'+!!thbT();if(k!==bustLast){bustLast=k;bustUI();thbUI();}},400); // follow photo / slot / thumbnail model changes
 $('#bust-sim').onclick=()=>{const t=bustT();if(!t)return;const b=bustOf(t),sx0=x=>sexOf(x)||'men',dirOf=x=>x.facing||x._facing||'front',sx=sx0(t),dr=dirOf(t);
   const others=templates.filter(x=>x.id!==t.id&&!x.scene&&viewOf(x)==='front'&&!isSide(x)&&sx0(x)===sx&&dirOf(x)===dr);
   const all=LS.get('bust',{});for(const x of others)all[bustKey(x)]={...b};LS.set('bust',all);toast(`Bust shape copied to ${others.length} other ${sx==='women'?'women':'men'} photo${others.length===1?'':'s'} ${dr==='front'?'facing the camera':'facing '+dr}.`);try{renderThumbs();if(gridOn)scheduleGrid();}catch(e){}};
