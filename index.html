@@ -688,13 +688,13 @@ let curArc=0,curBust=null;
    two bust domes bridged across the cleavage (a shirt spans that gap), then from the bust line the fabric either clings back in
    or "tents" straight down to where it meets the belly, and is flat below that. The print lies on that surface, so it is mapped by
    arc length (squeezed where the surface slopes away from the camera) and lit by its slope (darker under the bust). */
-const BUST_DEF={amt:.45,y:.28,sep:.3,size:.24,tent:.7,belly:.64,shadow:.35,side:0};
+const BUST_DEF={amt:.45,y:.28,sep:.3,size:.24,tent:.7,belly:.64,shadow:.35,side:0,turn:0};
 const bustKey=t=>t.bustKey||t.id;
 function bustOf(t){const b=(LS.get('bust',{})||{})[bustKey(t)];return b?{...BUST_DEF,...b}:{...BUST_DEF,amt:sexOf(t)==='women'?BUST_DEF.amt:0};}
 function bustSet(t,patch){const all=LS.get('bust',{});all[bustKey(t)]={...bustOf(t),...patch};LS.set('bust',all);}
 function bustReset(t){const all=LS.get('bust',{});delete all[bustKey(t)];LS.set('bust',all);}
 const BZC=new Map();
-function bustGrid(b,A,uc,va){const key=[b.amt,b.y,b.sep,b.size,b.tent,b.belly,b.shadow,b.side||0,A.toFixed(4),uc.toFixed(4),va.toFixed(4)].join('|');if(BZC.has(key))return BZC.get(key);
+function bustGrid(b,A,uc,va,TV){const key=[b.amt,b.y,b.sep,b.size,b.tent,b.belly,b.shadow,TV?TV.th.toFixed(3)+','+TV.sw.toFixed(4):'',A.toFixed(4),uc.toFixed(4),va.toFixed(4)].join('|');if(BZC.has(key))return BZC.get(key);
   const H=b.amt*.32,c1=.5-b.sep,c2=.5+b.sep,rx=Math.max(.05,b.size),vy=b.y,ryU=rx*A*1.25,ryD=rx*A*.8,vb=Math.max(vy+.05,b.belly),tn=b.tent;
   const ph=u=>u>=c1&&u<=c2?1:Math.exp(-Math.pow((u<c1?c1-u:u-c2)/rx,2)*1.6);           // across: full between the two apexes, rounding off outside
   const pv=v=>{const d=v-vy,ry=d<0?ryU:ryD;return Math.exp(-(d/ry)*(d/ry)*1.6);};          // down: gentle on top, steeper underneath
@@ -711,14 +711,30 @@ function bustGrid(b,A,uc,va){const key=[b.amt,b.y,b.sep,b.size,b.tent,b.belly,b.
     for(let j=jc+1;j<NV;j++){const g=A*(zv(i,j)+zv(i,j-1))/2;S+=Math.sqrt(1+g*g)*dv;GV[j*NU+i]=V0+jc*dv+S;}S=0;
     for(let j=jc-1;j>=0;j--){const g=A*(zv(i,j)+zv(i,j+1))/2;S+=Math.sqrt(1+g*g)*dv;GV[j*NU+i]=V0+jc*dv-S;}}
   for(let j=0;j<NV;j++)for(let i=0;i<NU;i++){const nx=-zu(i,j),ny=-A*zv(i,j),n=Math.sqrt(nx*nx+ny*ny+1),rel=(ny*lY+lZ)/n/lZ;GF[j*NU+i]=Math.max(.45,Math.min(1.08,1+(rel-1)*sw));}
-  /* Side bulge (turned models): the bust nearest the camera's edge pushes past the torso outline, and the print goes round it.
-     On that side, around the bust line, the outer part of the graphic is spread outward (more the further out it is) and darkens a
-     little as the surface turns away. side < 0 = left of the photo, > 0 = right. */
-  const sd=b.side||0,sg=sd<0?-1:1,sk=Math.abs(sd),bR=rx*A,gS=v=>{const d=v-vy,ry=d<0?bR*1.15:bR*.95;return Math.exp(-(d/ry)*(d/ry)*1.4);};
   const f0=(u,v)=>{const gx=Math.max(0,Math.min(NU-1.001,(u-U0)/du)),gy=Math.max(0,Math.min(NV-1.001,(v-V0)/dv)),i=gx|0,j=gy|0,tx=gx-i,ty=gy-j,k=j*NU+i;
     const L=a=>(a[k]*(1-tx)+a[k+1]*tx)*(1-ty)+(a[k+NU]*(1-tx)+a[k+NU+1]*tx)*ty;return [L(GU),L(GV),L(GF)];};
-  const f=!sk?f0:(u,v)=>{const d=(u-.5)*sg;if(d<=0)return f0(u,v);const h=Math.min(1,d/.5),g=gS(v)*h*h,e=1+sk*.35*g,q=f0(.5+(u-.5)/e,v);q[2]*=1-.25*sk*g*h;return q;};
-  if(BZC.size>40)BZC.clear();BZC.set(key,f);return f;}
+  let f=f0;
+  /* Turned body (TV = {th: body turn, sw: sin of the half-angle the print area covers}). The chest is the studio's body cylinder
+     (same one "Wrap around body" and "Turn" use) with the bust domes standing out of it, turned by th and seen from the front.
+     Each image column then shows the front-most point of that cross-section, and the print is laid along it by surface length:
+     the near bust reaches past the torso's outline and the print wraps round it, squeezing toward the edge instead of stretching;
+     past the outline there is no surface, so nothing is drawn. */
+  if(TV){const th=TV.th,sw=Math.max(.05,TV.sw),wt=Math.asin(Math.min(.97,sw)),NA=900,a0=-Math.PI/2+.02,a1=Math.PI/2-.02,TU=new Float32Array(NU*NV),TF=new Float32Array(NU*NV);
+    for(let j=0;j<NV;j++){const v=V0+j*dv,kv=(()=>{let k=pv(v);if(v>vy)k=Math.max(k,tn*Math.max(0,1-(v-vy)/(vb-vy)));return k;})();
+      const al=new Float32Array(NA),xs=new Float32Array(NA),ds=new Float32Array(NA),ss=new Float32Array(NA),rr=new Float32Array(NA);
+      for(let k=0;k<NA;k++){const a=a0+(a1-a0)*k/(NA-1);al[k]=a;const uu=.5+a/(2*wt);rr[k]=1+2*H*sw*ph(uu)*kv; // radius 1 = body cylinder; bust adds its height
+        xs[k]=.5+(rr[k]*Math.sin(a+th)-Math.sin(th))/(2*sw);ds[k]=rr[k]*Math.cos(a+th);} // same convention as the studio's Turn: th > 0 = near side on the left
+      const kc=Math.round((0-a0)/(a1-a0)*(NA-1));ss[kc]=0;
+      for(let k=kc+1;k<NA;k++){const da=al[k]-al[k-1],dr=rr[k]-rr[k-1];ss[k]=ss[k-1]+Math.sqrt(((rr[k]+rr[k-1])/2)**2*da*da+dr*dr);}
+      for(let k=kc-1;k>=0;k--){const da=al[k+1]-al[k],dr=rr[k+1]-rr[k];ss[k]=ss[k+1]-Math.sqrt(((rr[k]+rr[k+1])/2)**2*da*da+dr*dr);}
+      const best=new Float32Array(NU).fill(-1e9);for(let i=0;i<NU;i++){TU[j*NU+i]=NaN;TF[j*NU+i]=1;}
+      for(let k=0;k<NA-1;k++){const xa=xs[k],xb=xs[k+1],lo=Math.min(xa,xb),hi=Math.max(xa,xb);if(ds[k]<=0&&ds[k+1]<=0)continue;
+        for(let i=Math.max(0,Math.ceil((lo-U0)/du));i<NU&&U0+i*du<=hi;i++){const ux=U0+i*du,t=hi>lo?(ux-xa)/(xb-xa):0,d=ds[k]+(ds[k+1]-ds[k])*t;if(d<=best[i])continue;best[i]=d;
+          const sArc=ss[k]+(ss[k+1]-ss[k])*t,ra=rr[k]+(rr[k+1]-rr[k])*t;TU[j*NU+i]=.5+sArc/(2*wt);TF[j*NU+i]=.78+.22*Math.max(0,d/ra);}}} // a little darker as the surface turns away
+    const L2=(a,u,v)=>{const gx=Math.max(0,Math.min(NU-1.001,(u-U0)/du)),gy=Math.max(0,Math.min(NV-1.001,(v-V0)/dv)),i=gx|0,j=gy|0,tx=gx-i,ty=gy-j,k=j*NU+i,
+      p=[a[k],a[k+1],a[k+NU],a[k+NU+1]];if(p.some(isNaN))return NaN;return (p[0]*(1-tx)+p[1]*tx)*(1-ty)+(p[2]*(1-tx)+p[3]*tx)*ty;};
+    f=(u,v)=>{const tu=L2(TU,u,v);if(isNaN(tu))return null;const q=f0(tu,v);return [tu,q[1],q[2]*L2(TF,u,v),1];};}
+  f.turned=!!TV;if(BZC.size>40)BZC.clear();BZC.set(key,f);return f;}
 let slot='front', verSeq=0;
 const viewOf=t=>t&&t.view||'front';
 // side photo = the old left/right sleeve shots. A back photo ('back') is a flat, front-like print on the back of the shirt.
@@ -940,7 +956,7 @@ function composite(pack,quadN,ctx,arcIn,outIn,areaIn,sm){curArc=arcIn||0;
   else if(sm&&typeof P.hem==='number'){const inV=((topW+botW)/2/3.1)/((lH+rH)/2);v0-=(P.hem-HEM_IN)*inV;}
   // sleeve (sm): the print wraps around the arm, modelled as a cylinder. sm.front: photo taken from the front.
   // sm.turn: angle (deg) of the arm's outer side from the camera-facing point; + = toward the back (side photos) / outer edge (front photos).
-  const ex=Math.abs((P.yaw||0))/60*.5*fw+(!sm&&curBust&&curBust.side?Math.abs(curBust.side)*.3*fw:0);
+  const ex=Math.abs((P.yaw||0))/60*.5*fw+(!sm&&curBust&&(curBust.turn||Math.abs(curTurn)>.06)?.35*fw:0);
   const PT=(P.pitch||0)*Math.PI/180,sPT=Math.sin(PT),sWP=Math.min(.6,(.97-Math.abs(sPT))/1.4),wP=Math.asin(sWP); // Turn up/down
   const cK=(P.curve||0)*.35, rr=(P.rot||0)*Math.PI/180, rc=Math.cos(rr), rs=Math.sin(rr);
   const bK=(P.bend||0)*.35, eu=Math.abs(rs)*fh/A/2+.002+Math.abs(bK)*fw, ev=Math.abs(rs)*fw*A/2;
@@ -950,13 +966,14 @@ function composite(pack,quadN,ctx,arcIn,outIn,areaIn,sm){curArc=arcIn||0;
   const minX=Math.max(0,Math.floor(Math.min(...corners.map(c=>c[0])))-pad),maxX=Math.min(w-1,Math.ceil(Math.max(...corners.map(c=>c[0])))+pad);
   const minY=Math.max(0,Math.floor(Math.min(...corners.map(c=>c[1])))-pad),maxY=Math.min(h-1,Math.ceil(Math.max(...corners.map(c=>c[1])))+pad);
   const od=out.data, op=P.opacity, sh=P.shade;
-  let BZ=null,Bm=null,Bmi=null;if(!sm&&curBust&&(curBust.amt>.005||Math.abs(curBust.side||0)>.005)&&curBust.q){const qb=curBust.q.map(p=>[p.x*w,p.y*h]);Bm=sq2quad(qb);Bmi=inv3(Bm);
-    if(Bmi){const Ab=(dist(qb[0],qb[1])+dist(qb[3],qb[2]))/(dist(qb[0],qb[3])+dist(qb[1],qb[2])),[ax,ay]=apply(M,u0+fw/2,v0),zz=Bmi[6]*ax+Bmi[7]*ay+Bmi[8];
-      BZ=bustGrid(curBust,Ab,(Bmi[0]*ax+Bmi[1]*ay+Bmi[2])/zz,(Bmi[3]*ax+Bmi[4]*ay+Bmi[5])/zz);}}
   const wth=curFlat?0:(P.wrap||0)*1.25, sinW=Math.sin(wth), arc=curArc;
   // turned torso: the chest is a rounder surface seen from the side, so the wrap strengthens with the turn
   const TT=sm?0:Math.max(-1.2,Math.min(1.2,curTurn+(P.yaw||0)*Math.PI/180)); // body turn + the design's own turn
   const sinT=Math.sin(TT), sinWT=Math.min(Math.max(.05,sinW+(.6-sinW)*Math.min(1,Math.abs(TT)/.3)),(.97-Math.abs(sinT))/1.4), wthT=Math.asin(sinWT); /* capped so the turn never pushes part of the box past the body's edge (that cut designs off along a straight line) */
+  let BZ=null,Bm=null,Bmi=null;if(!sm&&curBust&&(curBust.amt>.005||Math.abs(curBust.turn||0)>.5)&&curBust.q){const qb=curBust.q.map(p=>[p.x*w,p.y*h]);Bm=sq2quad(qb);Bmi=inv3(Bm);
+    if(Bmi){const Ab=(dist(qb[0],qb[1])+dist(qb[3],qb[2]))/(dist(qb[0],qb[3])+dist(qb[1],qb[2])),[ax,ay]=apply(M,u0+fw/2,v0),zz=Bmi[6]*ax+Bmi[7]*ay+Bmi[8];
+      const thB=TT-(curBust.turn||0)*Math.PI/180; /* the bust section's Body turn adds to the photo's own turn; ← = near bust on the left of the photo */
+      BZ=bustGrid(curBust,Ab,(Bmi[0]*ax+Bmi[1]*ay+Bmi[2])/zz,(Bmi[3]*ax+Bmi[4]*ay+Bmi[5])/zz,Math.abs(thB)>.06?{th:thB,sw:Math.max(sinWT,Math.min(.6,.25+Math.abs(thB)*.6))}:null);}}
   const m0=Mi[0],m1=Mi[1],m2=Mi[2],m3=Mi[3],m4=Mi[4],m5=Mi[5],m6=Mi[6],m7=Mi[7],m8=Mi[8];
   // front photos: find the arm's real outer edge on every row so the print stops at the silhouette
   let hE=null,sideF=null;
@@ -993,7 +1010,7 @@ function composite(pack,quadN,ctx,arcIn,outIn,areaIn,sm){curArc=arcIn||0;
       const disp=(Lb[i]-mean)*(sm&&!sm.side?amt*.4:amt);
       const sx=x+.5+disp*.35, sy=y+.5+disp;
       const z=m6*sx+m7*sy+m8; let u=(m0*sx+m1*sy+m2)/z, v=(m3*sx+m4*sy+m5)/z, bF=1;
-      if(BZ){const zb=Bmi[6]*sx+Bmi[7]*sy+Bmi[8],bq=BZ((Bmi[0]*sx+Bmi[1]*sy+Bmi[2])/zb,(Bmi[3]*sx+Bmi[4]*sy+Bmi[5])/zb),pp=apply(Bm,bq[0],bq[1]),z2=m6*pp[0]+m7*pp[1]+m8;
+      if(BZ){const zb=Bmi[6]*sx+Bmi[7]*sy+Bmi[8],bq=BZ((Bmi[0]*sx+Bmi[1]*sy+Bmi[2])/zb,(Bmi[3]*sx+Bmi[4]*sy+Bmi[5])/zb);if(!bq)continue;const pp=apply(Bm,bq[0],bq[1]),z2=m6*pp[0]+m7*pp[1]+m8;
         u=(m0*pp[0]+m1*pp[1]+m2)/z2;v=(m3*pp[0]+m4*pp[1]+m5)/z2;bF=bq[2];} // the point on the body surface this pixel shows (bust field is fixed to the body's print area)
       let du,cv=1-(2*u-1)*(2*u-1),eA=1;
       if(gRef){const j=i*4,dd=Math.abs(data[j]-gRef[0])+Math.abs(data[j+1]-gRef[1])+Math.abs(data[j+2]-gRef[2]);if(dd>gTol*1.35)continue;if(dd>gTol)eA*=(gTol*1.35-dd)/(gTol*.35);}
@@ -1009,7 +1026,7 @@ function composite(pack,quadN,ctx,arcIn,outIn,areaIn,sm){curArc=arcIn||0;
           du=.5-dS*Lat/fw;cv=Math.sin(ph);eA*=.62+.38*Math.sin(ph);} // the front face is lit edge-on: a touch darker toward the edge
         else{const sn=dS*(u-uc)/AR;if(sn<=-1||sn>=1)continue;const jf=(sn+1)*256,j0=Math.floor(jf),al=iP[j0]+(iP[Math.min(512,j0+1)]-iP[j0])*(jf-j0);cv=Math.cos(al);
         du=dS>0?.5+(AR*(al-aC)-hC)/fw:.5-(AR*(al-aC)+hC)/fw;}}
-      else{let uu=u; if(wth>0.01||TT){const sx2=2*(u-.5)*sinWT+sinT; if(sx2<=-1||sx2>=1)continue; uu=.5+(Math.asin(sx2)-TT)/(2*wthT);}
+      else{let uu=u; if((wth>0.01||TT)&&!(BZ&&BZ.turned)){const sx2=2*(u-.5)*sinWT+sinT; if(sx2<=-1||sx2>=1)continue; uu=.5+(Math.asin(sx2)-TT)/(2*wthT);}
       du=(uu-u0)/fw;}
       let dv=(v+arc*cv-v0)/fh;
       if(rr){const X=(du-.5)*fw*A,Y=(dv-.5)*fh;du=(X*rc+Y*rs)/(fw*A)+.5;dv=(-X*rs+Y*rc)/fh+.5;}
@@ -1810,7 +1827,6 @@ function drawBustGuide(c,quad,b,sc){if(!quad||!b)return;const W=c.canvas.width,H
   c.beginPath();for(let k=0;k<=20;k++){const [x,y]=P2(k/20,b.belly);k?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();
   for(const u of [.5-b.sep,.5+b.sep]){const [x,y]=P2(u,b.y);c.beginPath();c.arc(x,y,5*sc,0,Math.PI*2);c.fill();const [x2]=P2(u+b.size,b.y);c.beginPath();c.arc(x,y,Math.abs(x2-x),0,Math.PI*2);c.stroke();}
   c.font=`${Math.round(12*sc)}px sans-serif`;const [bx,by]=P2(0,b.belly);c.fillText('belly line',bx+4*sc,by-4*sc);
-  if(b.side){const sgn=b.side<0?-1:1,[ex0,ey0]=P2(sgn<0?0:1,b.y),[ex1,ey1]=P2(sgn<0?-.12-.25*Math.abs(b.side):1.12+.25*Math.abs(b.side),b.y);c.beginPath();c.moveTo(ex0,ey0);c.lineTo(ex1,ey1);c.stroke();c.beginPath();c.arc(ex1,ey1,4*sc,0,Math.PI*2);c.fill();c.fillText('bulge',ex1+(sgn<0?-34:6)*sc,ey1-6*sc);}
   c.restore();}
 function drawHandles(quad,pack){
   const pts=quad.map(p=>[p.x*pack.w,p.y*pack.h]);
@@ -4004,7 +4020,7 @@ window.addEventListener('resize',()=>{if(editMode)scheduleRender();});
 
 /* Bust shape controls: one builder for the Studio (per photo) and the Shirt thumbnail (per slot) */
 const BUST_SL=[['amt','Bust amount',0,100,100,v=>Math.round(v*100)],['y','Bust height',0,50,100,v=>Math.round(v*100)],['sep','Bust width',12,42,100,v=>Math.round(v*100)],
-  ['size','Bust size',12,40,100,v=>Math.round(v*100)],['tent','Shirt hangs to belly',0,100,100,v=>Math.round(v*100)],['belly','Belly line',25,100,100,v=>Math.round(v*100)],['shadow','Shadow under bust',0,100,100,v=>Math.round(v*100)],['side','Side bulge (turned model)',-100,100,100,v=>v<-.005?'← '+Math.round(-v*100):v>.005?Math.round(v*100)+' →':'0']];
+  ['size','Bust size',12,40,100,v=>Math.round(v*100)],['tent','Shirt hangs to belly',0,100,100,v=>Math.round(v*100)],['belly','Belly line',25,100,100,v=>Math.round(v*100)],['shadow','Shadow under bust',0,100,100,v=>Math.round(v*100)],['turn','Body turn (near bust ← / →)',-40,40,1,v=>v<-.4?'← '+Math.round(-v)+'°':v>.4?Math.round(v)+'° →':'0']];
 function bustCtl(pre,getT,changed){const box=$('#'+pre+'-sl');box.innerHTML=BUST_SL.map(([k,lab,mn,mx])=>`<label class="small">${lab}</label><button class="nb" data-bk="${k}" data-d="-1">−</button><input type="range" id="${pre}-${k}" min="${mn}" max="${mx}" step="1"><button class="nb" data-bk="${k}" data-d="1">+</button><span class="small" id="${pre}-${k}v"></span>`).join('');
   const set=(k,v)=>{const t=getT();if(!t)return;const d=BUST_SL.find(x=>x[0]===k),[,, mn,mx,sc]=d;v=Math.max(mn,Math.min(mx,v));bustSet(t,{[k]:v/sc});ui();changed();};
   for(const [k]of BUST_SL)$('#'+pre+'-'+k).addEventListener('input',e=>set(k,+e.target.value));
