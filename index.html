@@ -688,7 +688,7 @@ let curArc=0,curBust=null;
    two bust domes bridged across the cleavage (a shirt spans that gap), then from the bust line the fabric either clings back in
    or "tents" straight down to where it meets the belly, and is flat below that. The print lies on that surface, so it is mapped by
    arc length (squeezed where the surface slopes away from the camera) and lit by its slope (darker under the bust). */
-const BUST_DEF={amt:.45,y:.16,sep:.3,size:.24,tent:.7,belly:.58,shadow:.35};
+const BUST_DEF={amt:.45,y:.28,sep:.3,size:.24,tent:.7,belly:.64,shadow:.35};
 const bustKey=t=>t.bustKey||t.id;
 function bustOf(t){const b=(LS.get('bust',{})||{})[bustKey(t)];return b?{...BUST_DEF,...b}:{...BUST_DEF,amt:sexOf(t)==='women'?BUST_DEF.amt:0};}
 function bustSet(t,patch){const all=LS.get('bust',{});all[bustKey(t)]={...bustOf(t),...patch};LS.set('bust',all);}
